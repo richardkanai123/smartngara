@@ -1,14 +1,11 @@
 // app/layout.tsx
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import "./globals.css";
-import { ConvexClientProvider } from "@/lib/convex-client-provider";
-import { getToken } from "@/lib/auth-server";
+import { Roboto, Almendra, Roboto_Mono, JetBrains_Mono, Merriweather } from "next/font/google";
+import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/theme-provider";
-import Header from "@/components/navigation/header";
 import { Toaster } from "@/components/ui/sonner";
-import { Roboto, Almendra, Roboto_Mono } from "next/font/google";
-import Footer from "@/components/navigation/footer";
+const merriweatherHeading = Merriweather({ subsets: ['latin'], variable: '--font-heading' });
 
 const fontSans = Roboto({
   subsets: ["latin"],
@@ -21,22 +18,13 @@ const fontSerif = Almendra({
   variable: "--font-serif",
 });
 
-const fontMono = Roboto_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-});
+const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono' });
 
 export const metadata: Metadata = {
   title: "Smart Ngara",
   description: "Smart Ngara is a platform for managing your business",
 };
 
-async function AuthProvider({ children }: { children: React.ReactNode }) {
-  const token = await getToken();
-  return (
-    <ConvexClientProvider initialToken={token}>{children}</ConvexClientProvider>
-  );
-}
 
 export default function RootLayout({
   children,
@@ -44,9 +32,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={cn("font-mono", jetbrainsMono.variable, merriweatherHeading.variable)}>
       <body
-        className={`${fontSans.variable} ${fontSerif.variable} ${fontMono.variable} antialiased`}
+        className={`${fontSans.variable} ${fontSerif.variable} ${jetbrainsMono.variable} antialiased`}
       >
         <ThemeProvider
           attribute="class"
@@ -54,20 +42,15 @@ export default function RootLayout({
           enableSystem
           enableColorScheme
         >
-          <Suspense fallback={<div className="min-h-screen" />}>
-            <AuthProvider>
-              <div className="flex min-h-dvh flex-col">
-                <div className="w-full shrink-0">
-                  <Header />
-                </div>
-                <main className="min-h-0 flex-1 pt-(--app-header-space) pb-(--app-footer-space)">
-                  {children}
-                </main>
-                <Footer />
-              </div>
-            </AuthProvider>
-          </Suspense>
-          <Toaster  position="top-center" richColors/>
+          <div className="flex min-h-dvh flex-col">
+            <div className="w-full shrink-0">
+              Header will be here
+            </div>
+            <main className="min-h-0 flex-1 pt-(--app-header-space) pb-(--app-footer-space)">
+              {children}
+            </main>
+          </div>
+          <Toaster position="top-center" richColors closeButton />
         </ThemeProvider>
       </body>
     </html>

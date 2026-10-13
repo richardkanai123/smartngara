@@ -1,10 +1,9 @@
-"use client"
-import { cn } from "@/lib/utils"
-import { SpinnerIcon } from "@phosphor-icons/react"
+import { cn } from "cn"
+import { RiLoaderLine } from "@remixicon/react"
 
 function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
   return (
-    <SpinnerIcon aria-label="Loading" className={cn("size-4 animate-spin", className)} {...props} />
+    <RiLoaderLine data-slot="spinner" role="status" aria-label="Loading" className={cn("size-4 animate-spin", className)} {...props} />
   )
 }
 
