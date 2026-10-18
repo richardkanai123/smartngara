@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { ModeToggle } from '../theme-toggle'
+import LogoutBtn from '../auth/logout-btn'
 
 const Header = () => {
     return (
@@ -13,7 +14,8 @@ const Header = () => {
 
 
 
-            <div className="w-full h-full flex items-center justify-end">
+            <div className="w-fit px-2 h-full flex  gap-2 items-center justify-end">
+                <LogoutBtn />
                 <ModeToggle />
             </div>
         </header>
