@@ -5,6 +5,8 @@ import { Roboto, Almendra, Roboto_Mono, JetBrains_Mono, Merriweather } from "nex
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import Header from "@/components/layout/header";
+import { ConvexClientProvider } from "@/components/convex-provider";
 const merriweatherHeading = Merriweather({ subsets: ['latin'], variable: '--font-heading' });
 
 const fontSans = Roboto({
@@ -44,10 +46,12 @@ export default function RootLayout({
         >
           <div className="flex min-h-dvh flex-col">
             <div className="w-full shrink-0">
-              Header will be here
+              <Header />
             </div>
             <main className="min-h-0 flex-1 pt-(--app-header-space) pb-(--app-footer-space)">
-              {children}
+              <ConvexClientProvider>
+                {children}
+              </ConvexClientProvider>
             </main>
           </div>
           <Toaster position="top-center" richColors closeButton />
