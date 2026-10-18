@@ -1,14 +1,9 @@
 import { LoginForm } from "@/components/auth/login-form"
-import Link from "next/link"
 
 const LoginPage = () => {
   return (
-    <div className='w-full h-screen flex flex-col items-center justify-center align-middle gap-4'>
+    <div className="mx-auto flex w-full max-w-4xl items-center justify-center overflow-x-hidden px-4 py-6 sm:py-10">
       <LoginForm />
-
-      <div className="w-full flex items-center justify-center">
-        <p className="text-sm text-muted-foreground">Don't have an account? <Link href="/register" className="text-primary hover:underline">Register</Link></p>
-      </div>
     </div>
   )
 }

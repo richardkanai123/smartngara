@@ -1,9 +1,8 @@
 import { CreateUserForm } from '@/components/auth/create-user-form'
-import React from 'react'
 
 const RegisterPage = () => {
     return (
-        <div className='w-full mx-auto flex flex-col items-center justify-center h-screen bg-background text-foreground'>
+        <div className="mx-auto flex w-full max-w-4xl items-center justify-center overflow-x-hidden px-4 py-6 sm:py-10">
             <CreateUserForm />
         </div>
     )

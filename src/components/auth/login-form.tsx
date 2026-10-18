@@ -1,19 +1,15 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
+import { HomeIcon, Loader2, EyeIcon, EyeOffIcon } from "lucide-react"
+import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { useState, useTransition } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
 import * as z from "zod"
 
 import { Button } from "@/components/ui/button"
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardFooter,
-    CardHeader,
-    CardTitle,
-} from "@/components/ui/card"
 import {
     Field,
     FieldDescription,
@@ -22,52 +18,55 @@ import {
     FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { EyeIcon, EyeOffIcon, HomeIcon, Loader2, LogInIcon, XIcon } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
 import { authClient } from "@/lib/auth-client"
-import { useState, useTransition } from "react"
-import { useRouter } from "next/navigation"
-import Link from "next/link"
 import LogoutBtn from "./logout-btn"
+import { AuthSplit } from "./Authsplit"
 
 const formSchema = z.object({
     email: z.email("Invalid email address"),
     password: z.string().min(6, "Password must be at least 6 characters."),
+    rememberMe: z.boolean(),
 })
+
+const inputClassName =
+    "h-11 border-transparent bg-muted px-3 text-sm text-foreground md:text-sm dark:bg-muted"
 
 export const LoginForm = () => {
     const { data: session, isPending, error } = authClient.useSession()
     const [isLoading, startTransition] = useTransition()
     const [showPassword, setShowPassword] = useState(false)
     const router = useRouter()
-    console.log(session)
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
             email: "",
             password: "",
+            rememberMe: false,
         },
-        mode: 'onBlur'
+        mode: "onBlur",
     })
-
-
 
     async function onSubmit(data: z.infer<typeof formSchema>) {
         try {
             startTransition(async () => {
-                await authClient.signIn.email({
-                    email: data.email,
-                    password: data.password,
-                }, {
-                    onSuccess: ({ data }) => {
-                        console.log(data)
-                        toast.success("Logged in successfully")
-                        form.reset()
-                        router.push("/")
+                await authClient.signIn.email(
+                    {
+                        email: data.email,
+                        password: data.password,
+                        rememberMe: data.rememberMe,
                     },
-                    onError: ({ error }) => {
-                        toast.error(error.message || "Failed to login")
-                    }
-                })
+                    {
+                        onSuccess: () => {
+                            toast.success("Logged in successfully")
+                            form.reset()
+                            router.push("/")
+                        },
+                        onError: ({ error }) => {
+                            toast.error(error.message || "Failed to login")
+                        },
+                    },
+                )
             })
         } catch (error) {
             if (error instanceof Error) {
@@ -77,40 +76,75 @@ export const LoginForm = () => {
     }
 
     if (isPending) {
-        return <div className="w-full h-screen flex items-center justify-center align-middle">
-            <Loader2 className="w-4 h-4 animate-spin" />
-        </div>
+        return (
+            <AuthSplit
+                description="Checking whether you already have a session."
+            >
+                <div className="flex flex-col gap-4" aria-busy="true" aria-live="polite">
+                    <Skeleton className="h-7 w-24" />
+                    <Skeleton className="h-4 w-56" />
+                    <Skeleton className="h-11 w-full" />
+                    <Skeleton className="h-11 w-full" />
+                    <Skeleton className="h-11 w-full" />
+                </div>
+            </AuthSplit>
+        )
     }
 
     if (error) {
-        return <div className="w-full h-screen flex items-center justify-center align-middle">
-            <p className="text-sm text-muted-foreground">{error.message}</p>
-        </div>
+        return (
+            <AuthSplit description="We could not read your session.">
+                <div className="flex flex-col gap-4">
+                    <h1 className="font-heading text-2xl tracking-tight text-foreground">
+                        Login unavailable
+                    </h1>
+                    <p className="text-sm text-destructive" role="alert">
+                        {error.message || "Something went wrong while checking your session."}
+                    </p>
+                    <Button type="button" variant="outline" onClick={() => router.refresh()}>
+                        Try again
+                    </Button>
+                </div>
+            </AuthSplit>
+        )
     }
-
 
     if (session) {
-        return <div className="w-full max-w-md mx-auto h-screen flex flex-col items-center justify-center align-middle gap-4 bg-card ">
-            <p className="text-sm text-muted-foreground">You are already logged in as {session.user?.name}</p>
-            <Button variant="outline" size="sm" onClick={() => router.push("/")}>
-                Go home
-                <HomeIcon className="w-4 h-4 inline-end" />
-            </Button>
-            <LogoutBtn />
-        </div>
-
+        return (
+            <AuthSplit description="You are already signed in. Continue to the app, or sign out.">
+                <div className="flex flex-col gap-4">
+                    <h1 className="font-heading text-2xl tracking-tight text-foreground">
+                        Signed in
+                    </h1>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                        You are already logged in as {session.user?.name}.
+                    </p>
+                    <Button type="button" className="h-11 w-full" onClick={() => router.push("/")}>
+                        Go home
+                        <HomeIcon data-icon="inline-end" />
+                    </Button>
+                    <LogoutBtn />
+                </div>
+            </AuthSplit>
+        )
     }
 
-
     return (
-        <Card className="w-full max-w-lg mx-auto">
-            <CardHeader>
-                <CardTitle className="text-2xl font-bold">Login</CardTitle>
-                <CardDescription>
-                    <p className="text-sm text-muted-foreground">Login to your account to continue.</p>
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
+        <AuthSplit description="Sign in to manage your business from one account.">
+            <div className="flex flex-col gap-6">
+                <div>
+                    <h1 className="font-heading text-2xl tracking-tight text-foreground">Login</h1>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                        Don&apos;t have an account?{" "}
+                        <Link
+                            href="/register"
+                            className="text-primary underline-offset-4 hover:underline"
+                        >
+                            Create your account
+                        </Link>
+                        .
+                    </p>
+                </div>
 
                 <form id="form-login-form" className="w-full" onSubmit={form.handleSubmit(onSubmit)}>
                     <FieldGroup>
@@ -119,19 +153,17 @@ export const LoginForm = () => {
                             control={form.control}
                             render={({ field, fieldState }) => (
                                 <Field data-invalid={fieldState.invalid}>
-                                    <FieldLabel htmlFor="form-login-form-title">
-                                        Email
-                                    </FieldLabel>
+                                    <FieldLabel htmlFor="form-login-form-email">Email</FieldLabel>
                                     <Input
                                         {...field}
-                                        id="form-login-form-title"
+                                        id="form-login-form-email"
                                         aria-invalid={fieldState.invalid}
-                                        placeholder="Enter your email"
-                                        autoComplete="off"
+                                        placeholder="name@company.com"
+                                        autoComplete="email"
+                                        type="email"
+                                        className={inputClassName}
                                     />
-                                    {fieldState.invalid && (
-                                        <FieldError errors={[fieldState.error]} />
-                                    )}
+                                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                                 </Field>
                             )}
                         />
@@ -140,24 +172,22 @@ export const LoginForm = () => {
                             control={form.control}
                             render={({ field, fieldState }) => (
                                 <Field data-invalid={fieldState.invalid}>
-                                    <FieldLabel htmlFor="form-login-form-description">
-                                        Password
-                                    </FieldLabel>
+                                    <FieldLabel htmlFor="form-login-form-password">Password</FieldLabel>
                                     <div className="relative">
                                         <Input
                                             {...field}
                                             id="form-login-form-password"
                                             aria-invalid={fieldState.invalid}
                                             placeholder="Enter your password"
-                                            autoComplete="off"
+                                            autoComplete="current-password"
                                             type={showPassword ? "text" : "password"}
-                                            className="pr-8"
+                                            className={`${inputClassName} pr-10`}
                                         />
                                         <Button
                                             type="button"
                                             variant="ghost"
-                                            size="icon-xs"
-                                            className="absolute top-1 right-1 text-muted-foreground"
+                                            size="icon-sm"
+                                            className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground"
                                             aria-label={showPassword ? "Hide password" : "Show password"}
                                             aria-pressed={showPassword}
                                             onClick={() => setShowPassword((current) => !current)}
@@ -165,31 +195,50 @@ export const LoginForm = () => {
                                             {showPassword ? <EyeOffIcon /> : <EyeIcon />}
                                         </Button>
                                     </div>
-                                    <FieldDescription>
-                                        Your password must be at least 8 characters long.
-                                    </FieldDescription>
-                                    {fieldState.invalid && (
-                                        <FieldError errors={[fieldState.error]} />
-                                    )}
+                                    <FieldDescription>At least 6 characters.</FieldDescription>
+                                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                                 </Field>
+                            )}
+                        />
+                        <Controller
+                            name="rememberMe"
+                            control={form.control}
+                            render={({ field }) => (
+                                <label className="flex w-fit items-center gap-2 text-sm text-foreground">
+                                    <input
+                                        type="checkbox"
+                                        className="size-4 shrink-0 rounded-none border border-input accent-primary"
+                                        name={field.name}
+                                        ref={field.ref}
+                                        checked={field.value}
+                                        onBlur={field.onBlur}
+                                        onChange={(event) => field.onChange(event.target.checked)}
+                                    />
+                                    Remember me
+                                </label>
                             )}
                         />
                     </FieldGroup>
                 </form>
-            </CardContent>
-            <CardFooter>
-                <Field orientation="horizontal">
-                    <Button type="button" variant="outline" onClick={() => form.reset()}>
-                        Cancel
-                        <XIcon className="w-4 h-4 inline-end" />
-                    </Button>
-                    <Button disabled={form.formState.isSubmitting || !form.formState.isValid} type="submit" form="form-login-form">
-                        {form.formState.isSubmitting ? "Logging in..." : "Login"}
-                        <LogInIcon className="w-4 h-4 inline-end" />
-                    </Button>
-                </Field>
 
-            </CardFooter>
-        </Card>
+                <div className="flex flex-col gap-3">
+                    <Button
+                        disabled={isLoading || form.formState.isSubmitting || !form.formState.isValid}
+                        type="submit"
+                        form="form-login-form"
+                        className="h-11 w-full text-sm uppercase tracking-wide"
+                    >
+                        {isLoading ? <Loader2 className="animate-spin" /> : null}
+                        {isLoading ? "Signing in" : "Login"}
+                    </Button>
+                    <Link
+                        href="/reset-password"
+                        className="text-center text-sm text-primary underline-offset-4 hover:underline"
+                    >
+                        Forgot password?
+                    </Link>
+                </div>
+            </div>
+        </AuthSplit>
     )
 }
