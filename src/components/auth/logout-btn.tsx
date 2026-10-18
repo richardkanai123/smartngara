@@ -25,7 +25,7 @@ const LogoutBtn = ({ size = "default" }: LogoutBtnProps) => {
                 await authClient.signOut({
                     fetchOptions: {
                         onSuccess: () => {
-                            toast.success("Logged out successfully")
+                            toast.success(`Bye ${session?.user?.name}!`)
                             router.refresh()
                             router.replace("/login")
                         },
