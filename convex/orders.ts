@@ -13,6 +13,7 @@ export const orders = defineTable({
 	handledByStaffId: v.id("staff"),
 	orderNumber: v.string(),
 	rackId: v.optional(v.id("racks")),
+	machineId: v.optional(v.id("machines")),
 	status: v.union(
 		v.literal("pending"),
 		v.literal("processing"),
@@ -41,5 +42,6 @@ export const orders = defineTable({
 	.index("by_status", ["status"])
 	.index("by_clientId_status", ["clientId", "status"])
 	.index("by_rackId", ["rackId"])
+	.index("by_machineId", ["machineId"])
 	.index("by_orderNumber", ["orderNumber"])
 	.index("by_createdAt", ["createdAt"]);

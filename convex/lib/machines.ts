@@ -1,0 +1,199 @@
+import { mutation, query } from "../_generated/server";
+import { requireRole } from "./authHelpers";
+import { v } from "convex/values";
+
+export const listMachines = query({
+    args: {
+        status: v.optional(
+            v.union(
+                v.literal("idle"),
+                v.literal("working"),
+                v.literal("unavailable"),
+            ),
+        ),
+    },
+    handler: async (ctx, args) => {
+        await requireRole(ctx, ["admin", "staff"]);
+        const status = args.status;
+        if (status !== undefined) {
+            return await ctx.db
+                .query("machines")
+                .withIndex("by_status", (q) => q.eq("status", status))
+                .collect();
+        }
+        return await ctx.db.query("machines").collect();
+    },
+});
+
+export const listIdleMachines = query({
+    args: {},
+    handler: async (ctx) => {
+        await requireRole(ctx, ["admin", "staff"]);
+        const idle = await ctx.db
+            .query("machines")
+            .withIndex("by_status", (q) => q.eq("status", "idle"))
+            .collect();
+        return idle.filter((m) => m.currentOrderId === undefined);
+    },
+});
+
+export const createMachine = mutation({
+    args: {
+        title: v.string(),
+        description: v.string(),
+    },
+    handler: async (ctx, args) => {
+        await requireRole(ctx, ["admin", "staff"]);
+        const title = args.title.trim();
+        if (!title) throw new Error("Title is required");
+
+        const existing = await ctx.db
+            .query("machines")
+            .withIndex("by_title", (q) => q.eq("title", title))
+            .first();
+        if (existing) throw new Error("A machine with this title already exists");
+
+        const now = Date.now();
+        return await ctx.db.insert("machines", {
+            title,
+            description: args.description.trim(),
+            status: "idle",
+            createdAt: now,
+            updatedAt: now,
+        });
+    },
+});
+
+export const updateMachine = mutation({
+    args: {
+        machineId: v.id("machines"),
+        title: v.optional(v.string()),
+        description: v.optional(v.string()),
+        status: v.optional(
+            v.union(
+                v.literal("idle"),
+                v.literal("working"),
+                v.literal("unavailable"),
+            ),
+        ),
+    },
+    handler: async (ctx, args) => {
+        await requireRole(ctx, ["admin", "staff"]);
+        const machine = await ctx.db.get(args.machineId);
+        if (!machine) throw new Error("Machine not found");
+
+        if (args.title !== undefined) {
+            const title = args.title.trim();
+            if (!title) throw new Error("Title is required");
+            const duplicate = await ctx.db
+                .query("machines")
+                .withIndex("by_title", (q) => q.eq("title", title))
+                .first();
+            if (duplicate && duplicate._id !== args.machineId) {
+                throw new Error("A machine with this title already exists");
+            }
+        }
+
+        if (args.status === "unavailable" && machine.currentOrderId) {
+            throw new Error("Unassign the current order before marking unavailable");
+        }
+        if (args.status === "idle" && machine.currentOrderId) {
+            throw new Error("Unassign the current order before setting idle");
+        }
+        if (
+            args.status === "working" &&
+            !machine.currentOrderId &&
+            machine.status !== "working"
+        ) {
+            throw new Error("Assign an order before setting status to working");
+        }
+
+        const patch: Record<string, unknown> = { updatedAt: Date.now() };
+        if (args.title !== undefined) patch.title = args.title.trim();
+        if (args.description !== undefined) {
+            patch.description = args.description.trim();
+        }
+        if (args.status !== undefined) patch.status = args.status;
+
+        await ctx.db.patch(args.machineId, patch);
+        return args.machineId;
+    },
+});
+
+export const assignOrderToMachine = mutation({
+    args: {
+        machineId: v.id("machines"),
+        orderId: v.id("orders"),
+    },
+    handler: async (ctx, args) => {
+        await requireRole(ctx, ["admin", "staff"]);
+
+        const machine = await ctx.db.get(args.machineId);
+        if (!machine) throw new Error("Machine not found");
+        if (machine.status === "unavailable") {
+            throw new Error("Machine is unavailable");
+        }
+        if (machine.currentOrderId) {
+            throw new Error("Machine already has an active order");
+        }
+        if (machine.status !== "idle") {
+            throw new Error("Machine must be idle to assign an order");
+        }
+
+        const order = await ctx.db.get(args.orderId);
+        if (!order) throw new Error("Order not found");
+        if (order.status === "cancelled" || order.status === "delivered") {
+            throw new Error("Cannot assign a closed order");
+        }
+        if (order.machineId) {
+            throw new Error("Order is already assigned to a machine");
+        }
+
+        const now = Date.now();
+        await ctx.db.patch(args.machineId, {
+            currentOrderId: args.orderId,
+            status: "working",
+            updatedAt: now,
+        });
+        await ctx.db.patch(args.orderId, {
+            machineId: args.machineId,
+            status: order.status === "pending" ? "processing" : order.status,
+            updatedAt: now,
+        });
+
+        return { machineId: args.machineId, orderId: args.orderId };
+    },
+});
+
+export const unassignOrderFromMachine = mutation({
+    args: {
+        machineId: v.id("machines"),
+    },
+    handler: async (ctx, args) => {
+        await requireRole(ctx, ["admin", "staff"]);
+
+        const machine = await ctx.db.get(args.machineId);
+        if (!machine) throw new Error("Machine not found");
+        if (!machine.currentOrderId) {
+            throw new Error("Machine has no assigned order");
+        }
+
+        const order = await ctx.db.get(machine.currentOrderId);
+        const now = Date.now();
+
+        if (order?.machineId === args.machineId) {
+            await ctx.db.patch(machine.currentOrderId, {
+                machineId: undefined,
+                updatedAt: now,
+            });
+        }
+
+        await ctx.db.patch(args.machineId, {
+            currentOrderId: undefined,
+            status: "idle",
+            updatedAt: now,
+        });
+
+        return args.machineId;
+    },
+});

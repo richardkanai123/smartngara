@@ -1,0 +1,14 @@
+import { defineTable } from "convex/server";
+import { v } from "convex/values";
+
+export const staff = defineTable({
+    userId: v.string(),
+    name: v.string(),
+    email: v.string(),
+    phone: v.string(),
+    status: v.union(v.literal("on-duty"), v.literal("off-duty")),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+})
+    .index("by_userId", ["userId"])
+    .index("by_status", ["status"]);

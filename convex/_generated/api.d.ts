@@ -9,20 +9,22 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as clients from "../clients.js";
+import type * as counters from "../counters.js";
+import type * as couriers from "../couriers.js";
+import type * as deliveries from "../deliveries.js";
 import type * as http from "../http.js";
+import type * as invites from "../invites.js";
+import type * as invoices from "../invoices.js";
 import type * as lib_authHelpers from "../lib/authHelpers.js";
-import type * as schemas_clients from "../schemas/clients.js";
-import type * as schemas_counters from "../schemas/counters.js";
-import type * as schemas_couriers from "../schemas/couriers.js";
-import type * as schemas_deliveries from "../schemas/deliveries.js";
-import type * as schemas_invites from "../schemas/invites.js";
-import type * as schemas_invoices from "../schemas/invoices.js";
-import type * as schemas_notifications from "../schemas/notifications.js";
-import type * as schemas_orders from "../schemas/orders.js";
-import type * as schemas_racks from "../schemas/racks.js";
-import type * as schemas_staff from "../schemas/staff.js";
-import type * as schemas_transactions from "../schemas/transactions.js";
-import type * as schemas_userRoles from "../schemas/userRoles.js";
+import type * as lib_machines from "../lib/machines.js";
+import type * as lib_userRoles from "../lib/userRoles.js";
+import type * as machines from "../machines.js";
+import type * as notifications from "../notifications.js";
+import type * as orders from "../orders.js";
+import type * as racks from "../racks.js";
+import type * as staff from "../staff.js";
+import type * as transactions from "../transactions.js";
 import type * as userRoles from "../userRoles.js";
 
 import type {
@@ -33,20 +35,22 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  clients: typeof clients;
+  counters: typeof counters;
+  couriers: typeof couriers;
+  deliveries: typeof deliveries;
   http: typeof http;
+  invites: typeof invites;
+  invoices: typeof invoices;
   "lib/authHelpers": typeof lib_authHelpers;
-  "schemas/clients": typeof schemas_clients;
-  "schemas/counters": typeof schemas_counters;
-  "schemas/couriers": typeof schemas_couriers;
-  "schemas/deliveries": typeof schemas_deliveries;
-  "schemas/invites": typeof schemas_invites;
-  "schemas/invoices": typeof schemas_invoices;
-  "schemas/notifications": typeof schemas_notifications;
-  "schemas/orders": typeof schemas_orders;
-  "schemas/racks": typeof schemas_racks;
-  "schemas/staff": typeof schemas_staff;
-  "schemas/transactions": typeof schemas_transactions;
-  "schemas/userRoles": typeof schemas_userRoles;
+  "lib/machines": typeof lib_machines;
+  "lib/userRoles": typeof lib_userRoles;
+  machines: typeof machines;
+  notifications: typeof notifications;
+  orders: typeof orders;
+  racks: typeof racks;
+  staff: typeof staff;
+  transactions: typeof transactions;
   userRoles: typeof userRoles;
 }>;
 
