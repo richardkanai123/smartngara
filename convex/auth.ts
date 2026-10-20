@@ -5,7 +5,7 @@ import { DataModel } from "./_generated/dataModel";
 import { query } from "./_generated/server";
 import { betterAuth } from "better-auth/minimal";
 import authConfig from "./auth.config";
-import { usernameClient } from "better-auth/client/plugins";
+import { username } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { haveIBeenPwned } from "better-auth/plugins"
 
@@ -51,7 +51,7 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
         },
         plugins: [
             haveIBeenPwned(),
-            usernameClient(),
+            username(),
             convex({ authConfig }),
             nextCookies()
         ]
@@ -61,11 +61,3 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
 
 
 export type User = Awaited<ReturnType<typeof authComponent.getAuthUser>>
-
-export const getCurrentUser = query({
-    args: {},
-    handler: async (ctx) => {
-        const identity = await ctx.auth.getUserIdentity();
-        return identity;
-    },
-});

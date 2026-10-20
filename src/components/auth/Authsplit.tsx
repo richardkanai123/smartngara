@@ -8,9 +8,11 @@ import { AuthBrandImage, authBrandEase } from "./auth-brand-image"
 export const AuthSplit = ({
     children,
     description,
+    brandImageSrc = "/lock.png",
 }: {
     children: ReactNode
     description: string
+    brandImageSrc?: string
 }) => {
     const reduceMotion = useReducedMotion()
 
@@ -22,8 +24,8 @@ export const AuthSplit = ({
                 <aside
                     className="relative isolate min-w-0 overflow-hidden bg-[color-mix(in_oklch,var(--primary)_12%,var(--muted))] px-5 py-6 sm:px-6 md:flex md:min-h-[28rem] md:flex-col md:justify-between md:py-8"
                 >
-                    <AuthBrandImage variant="compact" />
-                    <AuthBrandImage variant="featured" />
+                    <AuthBrandImage variant="compact" src={brandImageSrc} />
+                    <AuthBrandImage variant="featured" src={brandImageSrc} />
                     <motion.div
                         className="relative z-10 mt-4 min-w-0 md:mt-0"
                         initial={reduceMotion ? false : { opacity: 0, y: 8 }}

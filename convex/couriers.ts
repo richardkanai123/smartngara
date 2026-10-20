@@ -19,6 +19,7 @@ export const couriers = defineTable({
 		v.literal("on-delivery"),
 		v.literal("off-duty"),
 	),
+	onboardingCompletedAt: v.optional(v.number()),
 	createdAt: v.number(),
 	updatedAt: v.number(),
 })

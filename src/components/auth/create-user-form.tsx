@@ -1,10 +1,12 @@
 "use client"
 
+import { api } from "@convex/_generated/api"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useConvexAuth, useMutation, useQuery } from "convex/react"
 import { EyeIcon, EyeOffIcon } from "lucide-react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { useEffect, useRef, useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
 import * as z from "zod"
@@ -50,7 +52,27 @@ const formSchema = z
 const inputClassName =
     "h-11 border-transparent bg-muted px-3 text-sm text-foreground md:text-sm dark:bg-muted"
 
+const inviteRoleLabel: Record<"client" | "courier" | "staff", string> = {
+    client: "client",
+    courier: "courier",
+    staff: "staff member",
+}
+
 export const CreateUserForm = () => {
+    const searchParams = useSearchParams()
+    const inviteToken = searchParams.get("token")?.trim() || undefined
+
+    const invitePreview = useQuery(
+        api.lib.signup.validateInviteToken,
+        inviteToken ? { token: inviteToken } : "skip",
+    )
+    const completeSignup = useMutation(api.lib.signup.completeSignup)
+    const { isAuthenticated, isLoading: isConvexAuthLoading } = useConvexAuth()
+    const [pendingSignup, setPendingSignup] = useState<{ inviteToken?: string } | null>(
+        null,
+    )
+    const finishingSignupRef = useRef(false)
+
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
@@ -65,26 +87,76 @@ export const CreateUserForm = () => {
     const [showPassword, setShowPassword] = useState(false)
     const router = useRouter()
 
+    const inviteEmailLocked = Boolean(invitePreview?.email)
+
+    useEffect(() => {
+        if (invitePreview?.email) {
+            form.setValue("email", invitePreview.email, { shouldValidate: true })
+        }
+    }, [invitePreview?.email, form])
+
+    const inviteInvalid =
+        Boolean(inviteToken) && invitePreview !== undefined && invitePreview === null
+
+    const isFinishingSignup = pendingSignup !== null
+
+    useEffect(() => {
+        if (
+            !pendingSignup ||
+            isConvexAuthLoading ||
+            !isAuthenticated ||
+            finishingSignupRef.current
+        ) {
+            return
+        }
+
+        finishingSignupRef.current = true
+        const { inviteToken: tokenForSignup } = pendingSignup
+
+        void (async () => {
+            try {
+                await completeSignup({
+                    inviteToken: tokenForSignup,
+                })
+                toast.success("Account created successfully")
+                form.reset()
+                setPendingSignup(null)
+                router.push("/onboarding")
+            } catch (error) {
+                const message = error instanceof Error ? error.message : "Could not finish setting up your account"
+                toast.error(message)
+                setPendingSignup(null)
+            } finally {
+                finishingSignupRef.current = false
+            }
+        })()
+    }, [
+        pendingSignup,
+        isConvexAuthLoading,
+        isAuthenticated,
+        completeSignup,
+        form,
+        router,
+    ])
+
     async function onSubmit(data: z.infer<typeof formSchema>) {
+        const tokenForSignup = invitePreview ? inviteToken : undefined
+
         try {
-            await authClient.signUp.email(
-                {
-                    name: data.name,
-                    email: data.email,
-                    password: data.password,
-                    phoneNumber: data.phone,
-                },
-                {
-                    onSuccess: () => {
-                        toast.success("User created successfully")
-                        form.reset()
-                        router.push("/onboarding")
-                    },
-                    onError: ({ error }) => {
-                        toast.error(error.message || "An error occurred while creating the user")
-                    },
-                },
-            )
+            const { error } = await authClient.signUp.email({
+                name: data.name,
+                email: data.email,
+                password: data.password,
+                phoneNumber: data.phone,
+            })
+
+            if (error) {
+                toast.error(error.message || "An error occurred while creating the user")
+                return
+            }
+
+            await authClient.getSession()
+            setPendingSignup({ inviteToken: tokenForSignup })
         } catch (error) {
             if (error instanceof Error) {
                 toast.error(error.message || "An error occurred while creating the user")
@@ -94,8 +166,13 @@ export const CreateUserForm = () => {
         }
     }
 
+    const description =
+        invitePreview
+            ? `You’re joining as a ${inviteRoleLabel[invitePreview.role]}.`
+            : "Create an account to manage your business."
+
     return (
-        <AuthSplit description="Create an account to manage your business.">
+        <AuthSplit description={description}>
             <div className="flex flex-col gap-6">
                 <div>
                     <h1 className="font-heading text-2xl tracking-tight text-foreground">
@@ -108,6 +185,12 @@ export const CreateUserForm = () => {
                         </Link>
                         .
                     </p>
+                    {inviteInvalid && (
+                        <p className="mt-3 text-sm text-destructive" role="alert">
+                            This invite link is invalid or has expired. You can still register as a
+                            client without an invite.
+                        </p>
+                    )}
                 </div>
 
                 <form
@@ -148,9 +231,15 @@ export const CreateUserForm = () => {
                                         placeholder="name@company.com"
                                         autoComplete="email"
                                         type="email"
+                                        readOnly={inviteEmailLocked}
+                                        disabled={inviteEmailLocked}
                                         className={inputClassName}
                                     />
-                                    <FieldDescription>Used to sign in.</FieldDescription>
+                                    <FieldDescription>
+                                        {inviteEmailLocked
+                                            ? "This email is tied to your invite."
+                                            : "Used to sign in."}
+                                    </FieldDescription>
                                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                                 </Field>
                             )}
@@ -238,12 +327,21 @@ export const CreateUserForm = () => {
 
                 <div className="flex flex-col gap-2">
                     <Button
-                        disabled={form.formState.isSubmitting || !form.formState.isValid}
+                        disabled={
+                            form.formState.isSubmitting ||
+                            isFinishingSignup ||
+                            !form.formState.isValid ||
+                            (Boolean(inviteToken) && invitePreview === undefined)
+                        }
                         type="submit"
                         form="form-create-user-form"
                         className="h-11 w-full text-sm uppercase tracking-wide"
                     >
-                        {form.formState.isSubmitting ? "Creating account" : "Create account"}
+                        {isFinishingSignup
+                            ? "Finishing setup…"
+                            : form.formState.isSubmitting
+                                ? "Creating account"
+                                : "Create account"}
                     </Button>
                     <Button
                         type="button"

@@ -44,3 +44,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+#archify
+.archify
+
+#agents
+agents.md
+

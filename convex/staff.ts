@@ -6,9 +6,12 @@ export const staff = defineTable({
     name: v.string(),
     email: v.string(),
     phone: v.string(),
+    idNumber: v.optional(v.string()),
     status: v.union(v.literal("on-duty"), v.literal("off-duty")),
+    onboardingCompletedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
 })
     .index("by_userId", ["userId"])
-    .index("by_status", ["status"]);
+    .index("by_status", ["status"])
+    .index("by_idNumber", ["idNumber"]);

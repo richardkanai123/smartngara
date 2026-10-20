@@ -7,7 +7,7 @@ export type AppRole = "admin" | "client" | "courier" | "staff";
 type Ctx = GenericQueryCtx<DataModel> | GenericMutationCtx<DataModel>;
 
 export async function getAuthUserOrNull(ctx: Ctx) {
-	return await authComponent.getAuthUser(ctx);
+	return await authComponent.safeGetAuthUser(ctx);
 }
 
 export async function getRoleForUserId(
@@ -52,7 +52,7 @@ export async function upsertUserRole(
 }
 
 export async function requireAuthUser(ctx: Ctx) {
-	const user = await authComponent.getAuthUser(ctx);
+	const user = await authComponent.safeGetAuthUser(ctx);
 	if (!user) throw new Error("Not authenticated");
 	return user;
 }

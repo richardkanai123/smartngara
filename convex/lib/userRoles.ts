@@ -1,43 +1,45 @@
-import { authComponent } from "@convex/auth";
 import { mutation, query } from "../_generated/server";
-import { getRoleForUserId, requireRole, upsertUserRole } from "./authHelpers";
+import {
+	getAuthUserOrNull,
+	getRoleForUserId,
+	requireAuthUser,
+	requireRole,
+	upsertUserRole,
+} from "./authHelpers";
 import { v } from "convex/values";
 
 
 
 export const getMyRole = query({
-    args: {},
-    handler: async (ctx) => {
-        const user = await authComponent.getAuthUser(ctx);
-        if (!user) return null;
-        return await getRoleForUserId(ctx, user._id);
-    },
+	args: {},
+	handler: async (ctx) => {
+		const user = await getAuthUserOrNull(ctx);
+		if (!user) return null;
+		return await getRoleForUserId(ctx, user._id);
+	},
 });
 
 export const getCurrentUserWithRole = query({
-    args: {},
-    handler: async (ctx) => {
-        const user = await authComponent.getAuthUser(ctx);
-        if (!user) return null;
-        const role = await getRoleForUserId(ctx, user._id);
-        return { user, role };
-    },
+	args: {},
+	handler: async (ctx) => {
+		const user = await getAuthUserOrNull(ctx);
+		if (!user) return null;
+		const role = await getRoleForUserId(ctx, user._id);
+		return { user, role };
+	},
 });
 
-/** After public register (no invite): client only */
+/** @deprecated Use `api.lib.signup.completeSignup` without `inviteToken`. */
 export const assignClientRoleAfterSignup = mutation({
-    args: { userId: v.string() },
-    handler: async (ctx, args) => {
-        const caller = await authComponent.getAuthUser(ctx);
-        if (!caller || caller._id !== args.userId) {
-            throw new Error("Can only assign role for yourself");
-        }
-        await upsertUserRole(ctx, {
-            userId: args.userId,
-            role: "client",
-        });
-        return { role: "client" as const };
-    },
+	args: {},
+	handler: async (ctx) => {
+		const caller = await requireAuthUser(ctx);
+		await upsertUserRole(ctx, {
+			userId: caller._id,
+			role: "client",
+		});
+		return { role: "client" as const };
+	},
 });
 
 export const updateUserRole = mutation({

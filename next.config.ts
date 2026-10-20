@@ -5,7 +5,15 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   cacheComponents: true,
   partialPrefetching: true,
-  
+
+  // allow logs on console
+
+  logging: {
+    browserToTerminal: true,
+    incomingRequests: true,
+    serverFunctions: true,
+  },
+
 };
 
 export default nextConfig;
