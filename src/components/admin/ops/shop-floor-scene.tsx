@@ -1,13 +1,19 @@
 "use client"
 
 import { useReducedMotion } from "motion/react"
-import { useEffect, useRef } from "react"
+import { useTheme } from "next-themes"
+import { useEffect, useRef, useState } from "react"
 import * as THREE from "three"
 import { OrbitControls } from "three/addons/controls/OrbitControls.js"
 
 import type { CameraPreset, FloorViewMode } from "@/components/admin/ops/ops-viewport-toolbar"
 import { OpsStatusLegend } from "@/components/admin/ops/ops-status-legend"
 import type { InspectorMachine } from "@/components/admin/ops/machine-inspector-dialog"
+import {
+	readThemePalette,
+	updateGridHelperColors,
+	type ThemePalette,
+} from "@/lib/theme-three-colors"
 import { cn } from "@/lib/utils"
 
 type MachineNode = InspectorMachine
@@ -34,36 +40,6 @@ const CAMERA_PRESETS: Record<
 	},
 }
 
-let themeColorProbe: HTMLDivElement | null = null
-
-/** Resolves shadcn oklch/lab CSS variables to sRGB for THREE.Color. */
-function readThemeColor(cssVar: string, fallback: string) {
-	if (typeof document === "undefined") return new THREE.Color(fallback)
-
-	const varName = cssVar.startsWith("--") ? cssVar : `--${cssVar}`
-
-	if (!themeColorProbe) {
-		themeColorProbe = document.createElement("div")
-		themeColorProbe.setAttribute("aria-hidden", "true")
-		themeColorProbe.style.cssText =
-			"position:fixed;visibility:hidden;pointer-events:none;width:0;height:0"
-		document.documentElement.appendChild(themeColorProbe)
-	}
-
-	themeColorProbe.style.color = `var(${varName})`
-	const resolved = getComputedStyle(themeColorProbe).color
-
-	if (!resolved || !resolved.startsWith("rgb")) {
-		return new THREE.Color(fallback)
-	}
-
-	try {
-		return new THREE.Color(resolved)
-	} catch {
-		return new THREE.Color(fallback)
-	}
-}
-
 function statusAccent(
 	status: MachineNode["status"],
 	primary: THREE.Color,
@@ -87,13 +63,86 @@ function isDryerMachine(machine: MachineNode) {
 type MachineGroup = THREE.Group & {
 	userData: {
 		machine: MachineNode
+		isDryer: boolean
 		bodyMat: THREE.MeshStandardMaterial
 		drumMat?: THREE.MeshPhysicalMaterial
 		stripMat?: THREE.MeshBasicMaterial
 		laundryCluster?: THREE.Group
 		ledLight?: THREE.PointLight
+		clothMats: THREE.MeshStandardMaterial[]
 		baseColor: THREE.Color
 		accent: THREE.Color
+	}
+}
+
+type SceneContext = {
+	scene: THREE.Scene
+	fog: THREE.FogExp2
+	floorMat: THREE.MeshStandardMaterial
+	grid: THREE.GridHelper
+	spotA: THREE.SpotLight
+	spotB: THREE.SpotLight
+	ambient: THREE.AmbientLight
+	renderer: THREE.WebGLRenderer
+	camera: THREE.PerspectiveCamera
+	controls: OrbitControls
+	machineGroups: MachineGroup[]
+	palette: ThemePalette
+	cancelTick: () => void
+}
+
+function applySceneTheme(
+	ctx: SceneContext,
+	palette: ThemePalette,
+	viewMode: FloorViewMode,
+	themeMode: string | undefined,
+) {
+	ctx.palette = palette
+
+	if (ctx.scene.background instanceof THREE.Color) {
+		ctx.scene.background.copy(palette.background)
+	} else {
+		ctx.scene.background = palette.background.clone()
+	}
+	ctx.fog.color.copy(palette.background)
+	ctx.floorMat.color.copy(palette.floor)
+	updateGridHelperColors(ctx.grid, palette.primary, palette.border)
+	ctx.spotA.color.copy(palette.primary)
+	ctx.spotB.color.copy(palette.idle)
+	ctx.ambient.intensity = themeMode === "dark" ? 0.58 : 0.78
+
+	for (const g of ctx.machineGroups) {
+		const base = g.userData.isDryer ? palette.bodyDryer : palette.body
+		g.userData.baseColor.copy(base)
+
+		const accent = statusAccent(
+			g.userData.machine.status,
+			palette.primary,
+			palette.idle,
+			palette.destructive,
+		)
+		g.userData.accent.copy(accent)
+
+		if (g.userData.drumMat) g.userData.drumMat.color.copy(accent)
+		if (g.userData.stripMat) g.userData.stripMat.color.copy(accent)
+		if (g.userData.ledLight) g.userData.ledLight.color.copy(accent)
+
+		for (const [i, clothMat] of g.userData.clothMats.entries()) {
+			clothMat.color.copy(i % 2 === 0 ? palette.primary : palette.idle)
+		}
+
+		const mat = g.userData.bodyMat
+		if (viewMode === "heatmap") {
+			mat.wireframe = false
+			mat.transparent = false
+			mat.opacity = 1
+			mat.color.copy(accent)
+		} else {
+			mat.wireframe = false
+			mat.transparent = false
+			mat.opacity = 1
+			mat.color.copy(base)
+		}
 	}
 }
 
@@ -118,39 +167,34 @@ export function ShopFloorScene({
 	className?: string
 }) {
 	const reduce = useReducedMotion()
+	const { resolvedTheme } = useTheme()
+	const [themeReady, setThemeReady] = useState(false)
 	const containerRef = useRef<HTMLDivElement>(null)
 	const labelsLayerRef = useRef<HTMLDivElement>(null)
+	const viewModeRef = useRef(viewMode)
+	viewModeRef.current = viewMode
+	const themeKey = themeReady ? (resolvedTheme ?? "light") : null
 
-	const sceneRef = useRef<{
-		renderer: THREE.WebGLRenderer
-		camera: THREE.PerspectiveCamera
-		controls: OrbitControls
-		machineGroups: MachineGroup[]
-		primary: THREE.Color
-		idle: THREE.Color
-		destructive: THREE.Color
-		card: THREE.Color
-		cancelTick: () => void
-	} | null>(null)
+	const sceneRef = useRef<SceneContext | null>(null)
+
+	useEffect(() => {
+		setThemeReady(true)
+	}, [])
 
 	useEffect(() => {
 		const container = containerRef.current
 		const labelsLayer = labelsLayerRef.current
-		if (!container || !labelsLayer) return
+		if (!container || !labelsLayer || !themeKey) return
 
 		const width = container.clientWidth
 		const height = container.clientHeight
 
-		const primary = readThemeColor("--primary", "#3b82f6")
-		const idle = readThemeColor("--chart-2", "#64748b")
-		const destructive = readThemeColor("--destructive", "#ef4444")
-		const background = readThemeColor("--background", "#0f172a")
-		const card = readThemeColor("--card", "#1e293b")
-		const border = readThemeColor("--border", "#334155")
+		const palette = readThemePalette()
 
 		const scene = new THREE.Scene()
-		scene.background = background
-		scene.fog = new THREE.FogExp2(background.getHex(), 0.018)
+		scene.background = palette.background.clone()
+		const fog = new THREE.FogExp2(palette.background.getHex(), 0.018)
+		scene.fog = fog
 
 		const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 1000)
 		camera.position.copy(CAMERA_PRESETS.iso.position)
@@ -173,35 +217,39 @@ export function ShopFloorScene({
 		controls.maxDistance = 55
 		controls.target.copy(CAMERA_PRESETS.iso.target)
 
-		scene.add(new THREE.AmbientLight(0xffffff, 0.65))
+		const ambient = new THREE.AmbientLight(0xffffff, themeKey === "dark" ? 0.58 : 0.78)
+		scene.add(ambient)
 		const dir = new THREE.DirectionalLight(0xffffff, 1.2)
 		dir.position.set(15, 28, 15)
 		dir.castShadow = true
 		scene.add(dir)
 
-		const spotA = new THREE.SpotLight(primary.getHex(), 3, 45, Math.PI / 4, 0.5)
+		const spotA = new THREE.SpotLight(palette.primary.getHex(), 3, 45, Math.PI / 4, 0.5)
 		spotA.position.set(-12, 20, -10)
 		scene.add(spotA)
-		const spotB = new THREE.SpotLight(idle.getHex(), 2.2, 45, Math.PI / 4, 0.5)
+		const spotB = new THREE.SpotLight(palette.idle.getHex(), 2.2, 45, Math.PI / 4, 0.5)
 		spotB.position.set(12, 20, -10)
 		scene.add(spotB)
 
-		const floor = new THREE.Mesh(
-			new THREE.PlaneGeometry(38, 30),
-			new THREE.MeshStandardMaterial({
-				color: card,
-				roughness: 0.2,
-				metalness: 0.55,
-			}),
-		)
+		const floorMat = new THREE.MeshStandardMaterial({
+			color: palette.floor.clone(),
+			roughness: 0.28,
+			metalness: 0.35,
+		})
+		const floor = new THREE.Mesh(new THREE.PlaneGeometry(38, 30), floorMat)
 		floor.rotation.x = -Math.PI / 2
 		floor.receiveShadow = true
 		scene.add(floor)
 
-		const grid = new THREE.GridHelper(38, 38, primary.getHex(), border.getHex())
+		const grid = new THREE.GridHelper(
+			38,
+			38,
+			palette.primary.getHex(),
+			palette.border.getHex(),
+		)
 		grid.position.y = 0.01
-		;(grid.material as THREE.Material).opacity = 0.4
-		;(grid.material as THREE.Material).transparent = true
+			; (grid.material as THREE.Material).opacity = 0.4
+			; (grid.material as THREE.Material).transparent = true
 		scene.add(grid)
 
 		const machineGroups: MachineGroup[] = []
@@ -209,29 +257,13 @@ export function ShopFloorScene({
 		const dryers = machines.filter((m) => isDryerMachine(m))
 
 		washers.slice(0, 8).forEach((machine, i) => {
-			const group = createWasherModel(
-				machine,
-				-11,
-				-10 + i * 4.2,
-				primary,
-				idle,
-				destructive,
-				card,
-			)
+			const group = createWasherModel(machine, -11, -10 + i * 4.2, palette)
 			scene.add(group)
 			machineGroups.push(group)
 		})
 
 		dryers.slice(0, 8).forEach((machine, i) => {
-			const group = createDryerModel(
-				machine,
-				1,
-				-10 + i * 4.2,
-				primary,
-				idle,
-				destructive,
-				card,
-			)
+			const group = createDryerModel(machine, 1, -10 + i * 4.2, palette)
 			scene.add(group)
 			machineGroups.push(group)
 		})
@@ -242,10 +274,7 @@ export function ShopFloorScene({
 					machine,
 					-11 + (i % 2) * 12,
 					-10 + Math.floor(i / 2) * 4.2,
-					primary,
-					idle,
-					destructive,
-					card,
+					palette,
 				)
 				scene.add(group)
 				machineGroups.push(group)
@@ -371,17 +400,23 @@ export function ShopFloorScene({
 			cancelAnimationFrame(raf)
 		}
 
-		sceneRef.current = {
+		const ctx: SceneContext = {
+			scene,
+			fog,
+			floorMat,
+			grid,
+			spotA,
+			spotB,
+			ambient,
 			renderer,
 			camera,
 			controls,
 			machineGroups,
-			primary,
-			idle,
-			destructive,
-			card,
+			palette,
 			cancelTick,
 		}
+		applySceneTheme(ctx, readThemePalette(), viewModeRef.current, themeKey)
+		sceneRef.current = ctx
 
 		return () => {
 			cancelTick()
@@ -394,7 +429,7 @@ export function ShopFloorScene({
 			labelsLayer.replaceChildren()
 			sceneRef.current = null
 		}
-	}, [machines, onSelectMachine, reduce])
+	}, [machines, onSelectMachine, reduce, themeKey])
 
 	useEffect(() => {
 		const ctx = sceneRef.current
@@ -406,39 +441,11 @@ export function ShopFloorScene({
 	}, [cameraPreset])
 
 	useEffect(() => {
+		if (!themeKey) return
 		const ctx = sceneRef.current
 		if (!ctx) return
-		for (const g of ctx.machineGroups) {
-			const mat = g.userData.bodyMat
-			const accent = statusAccent(
-				g.userData.machine.status,
-				ctx.primary,
-				ctx.idle,
-				ctx.destructive,
-			)
-			g.userData.accent = accent
-			if (g.userData.drumMat) g.userData.drumMat.color.copy(accent)
-			if (g.userData.stripMat) g.userData.stripMat.color.copy(accent)
-			if (g.userData.ledLight) g.userData.ledLight.color.copy(accent)
-
-			if (viewMode === "xray") {
-				mat.wireframe = true
-				mat.transparent = true
-				mat.opacity = 0.5
-				mat.color.copy(ctx.idle)
-			} else if (viewMode === "heatmap") {
-				mat.wireframe = false
-				mat.transparent = false
-				mat.opacity = 1
-				mat.color.copy(accent)
-			} else {
-				mat.wireframe = false
-				mat.transparent = false
-				mat.opacity = 1
-				mat.color.copy(g.userData.baseColor)
-			}
-		}
-	}, [viewMode, machines])
+		applySceneTheme(ctx, readThemePalette(), viewMode, themeKey)
+	}, [viewMode, machines, themeKey])
 
 	const intake = flow.pending + flow.processing
 
@@ -470,16 +477,18 @@ function createWasherModel(
 	machine: MachineNode,
 	x: number,
 	z: number,
-	primary: THREE.Color,
-	idle: THREE.Color,
-	destructive: THREE.Color,
-	card: THREE.Color,
+	palette: ThemePalette,
 ): MachineGroup {
 	const group = new THREE.Group() as MachineGroup
 	group.position.set(x, 0, z)
 
-	const accent = statusAccent(machine.status, primary, idle, destructive)
-	const baseColor = card.clone()
+	const accent = statusAccent(
+		machine.status,
+		palette.primary,
+		palette.idle,
+		palette.destructive,
+	)
+	const baseColor = palette.body.clone()
 
 	const bodyMat = new THREE.MeshStandardMaterial({
 		color: baseColor.clone(),
@@ -509,15 +518,15 @@ function createWasherModel(
 	const laundryCluster = new THREE.Group()
 	laundryCluster.position.set(0, 1.7, 1.1)
 	const clothGeo = new THREE.DodecahedronGeometry(0.32, 0)
-	const cloth1 = new THREE.Mesh(
-		clothGeo,
-		new THREE.MeshStandardMaterial({ color: primary.getHex() }),
-	)
+	const clothMat1 = new THREE.MeshStandardMaterial({
+		color: palette.primary.clone(),
+	})
+	const clothMat2 = new THREE.MeshStandardMaterial({
+		color: palette.idle.clone(),
+	})
+	const cloth1 = new THREE.Mesh(clothGeo, clothMat1)
 	cloth1.position.set(-0.2, 0.1, 0)
-	const cloth2 = new THREE.Mesh(
-		clothGeo,
-		new THREE.MeshStandardMaterial({ color: idle.getHex() }),
-	)
+	const cloth2 = new THREE.Mesh(clothGeo, clothMat2)
 	cloth2.position.set(0.2, -0.1, 0)
 	laundryCluster.add(cloth1, cloth2)
 	group.add(laundryCluster)
@@ -533,11 +542,13 @@ function createWasherModel(
 
 	group.userData = {
 		machine,
+		isDryer: false,
 		bodyMat,
 		drumMat,
 		stripMat,
 		laundryCluster,
 		ledLight,
+		clothMats: [clothMat1, clothMat2],
 		baseColor,
 		accent,
 	}
@@ -548,16 +559,18 @@ function createDryerModel(
 	machine: MachineNode,
 	x: number,
 	z: number,
-	primary: THREE.Color,
-	idle: THREE.Color,
-	destructive: THREE.Color,
-	card: THREE.Color,
+	palette: ThemePalette,
 ): MachineGroup {
 	const group = new THREE.Group() as MachineGroup
 	group.position.set(x, 0, z)
 
-	const accent = statusAccent(machine.status, primary, idle, destructive)
-	const baseColor = card.clone().multiplyScalar(0.85)
+	const accent = statusAccent(
+		machine.status,
+		palette.primary,
+		palette.idle,
+		palette.destructive,
+	)
+	const baseColor = palette.bodyDryer.clone()
 
 	const bodyMat = new THREE.MeshStandardMaterial({
 		color: baseColor.clone(),
@@ -584,10 +597,10 @@ function createDryerModel(
 
 	const laundryCluster = new THREE.Group()
 	laundryCluster.position.set(0, 1.7, 1.1)
-	const cloth = new THREE.Mesh(
-		new THREE.BoxGeometry(0.4, 0.4, 0.4),
-		new THREE.MeshStandardMaterial({ color: primary.getHex() }),
-	)
+	const clothMat = new THREE.MeshStandardMaterial({
+		color: palette.primary.clone(),
+	})
+	const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), clothMat)
 	laundryCluster.add(cloth)
 	group.add(laundryCluster)
 
@@ -597,10 +610,12 @@ function createDryerModel(
 
 	group.userData = {
 		machine,
+		isDryer: true,
 		bodyMat,
 		drumMat,
 		laundryCluster,
 		ledLight,
+		clothMats: [clothMat],
 		baseColor,
 		accent,
 	}
