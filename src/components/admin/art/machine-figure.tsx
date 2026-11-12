@@ -23,14 +23,14 @@ export function MachineFigure({
 	const body = down
 		? [mix(tone, 22, "#FFF6F5"), mix(tone, 62, "#D9C4C4"), mix(tone, 70, "#4A2C30")]
 		: ["#F7FCFF", "#AFC4D8", "#526B86"]
-	const glass = down ? ["#5B6778", "#2A3442", "#0B1220"] : ["#8DE3FF", "#1766B5", "#071D3A"]
+	const glassSheen = mix(tone, 12, "white")
 
 	return (
 		<svg
 			viewBox="0 0 256 256"
 			fill="none"
 			aria-hidden
-			className={cn("block h-auto w-full", down && "saturate-[0.85]", className)}
+			className={cn("block h-auto w-full", className)}
 		>
 			<defs>
 				<linearGradient id={id("body")} x1="62" y1="28" x2="196" y2="229" gradientUnits="userSpaceOnUse">
@@ -42,11 +42,11 @@ export function MachineFigure({
 					<stop style={{ stopColor: down ? mix(tone, 40, "#F2DCDC") : "#D8E8F5" }} />
 					<stop offset="1" style={{ stopColor: body[2] }} />
 				</linearGradient>
-				<linearGradient id={id("glass")} x1="82" y1="94" x2="174" y2="184" gradientUnits="userSpaceOnUse">
-					<stop style={{ stopColor: glass[0] }} />
-					<stop offset=".5" style={{ stopColor: glass[1] }} />
-					<stop offset="1" style={{ stopColor: glass[2] }} />
-				</linearGradient>
+				<radialGradient id={id("glass")} cx="112" cy="118" r="40" gradientUnits="userSpaceOnUse">
+					<stop style={{ stopColor: glassSheen, stopOpacity: 0.9 }} />
+					<stop offset=".55" style={{ stopColor: tone, stopOpacity: 0 }} />
+					<stop offset="1" style={{ stopColor: "#10161c", stopOpacity: 0.22 }} />
+				</radialGradient>
 				<linearGradient id={id("rim")} x1="80" y1="91" x2="180" y2="190" gradientUnits="userSpaceOnUse">
 					<stop style={{ stopColor: mix(tone, 70, "white") }} />
 					<stop offset="1" style={{ stopColor: tone }} />
@@ -69,15 +69,17 @@ export function MachineFigure({
 			<circle cx="164" cy="55" r="4" fill={down ? "#6C8298" : "#F9C66B"} />
 			<circle cx="128" cy="139" r="53" fill="#405B76" stroke="#E8F5FF" strokeWidth="5" />
 			<circle cx="128" cy="139" r="43" fill={`url(#${id("rim")})`} stroke="#E8F5FF" strokeOpacity=".7" strokeWidth="4" />
+			<circle cx="128" cy="139" r="34" fill={tone} />
 			<circle cx="128" cy="139" r="34" fill={`url(#${id("glass")})`} />
+			<circle cx="128" cy="139" r="33" fill="none" stroke="white" strokeOpacity="0.28" strokeWidth="1.5" />
 			<g
 				style={{ transformOrigin: "128px 139px" }}
 				className={cn(status === "working" && "motion-safe:animate-[spin_3.2s_linear_infinite]")}
 			>
 				<path
 					d="M102 125c10-17 31-24 48-13 10 7 15 18 14 30-10-10-23-14-36-10-10 3-18 9-24 19-6-8-7-18-2-26Z"
-					fill="#B8F0FF"
-					opacity={down ? 0.15 : 0.55}
+					fill={mix(tone, 12, "white")}
+					opacity={down ? 0.42 : 0.72}
 				/>
 			</g>
 			<path d="M79 205h98" stroke="#6C8298" strokeWidth="4" strokeLinecap="round" />

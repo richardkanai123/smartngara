@@ -7,10 +7,10 @@ import { type StatusTone, TONE_BG } from "../status"
 
 export type PersonKind = "staff" | "courier"
 
-/** Paths under /public. Set once transparent artwork for each role is added. */
+/** Paths under /public. Staff is a transparent crop of public/staff.jpeg. */
 export const PERSON_ART_SRC: Record<PersonKind, string | null> = {
-	staff: null,
-	courier: null,
+	staff: "/staff.png",
+	courier: "/courier.png",
 }
 
 const KIND_ICON = { staff: IdentificationBadge, courier: Moped } as const
@@ -32,7 +32,7 @@ export function PersonFigure({
 				width={256}
 				height={256}
 				unoptimized={src.endsWith(".svg")}
-				className={cn("block h-auto w-full", className)}
+				className={cn("block h-full w-full object-contain", className)}
 			/>
 		)
 	}
@@ -81,7 +81,7 @@ export function PersonAvatar({
 					width={72}
 					height={72}
 					unoptimized={src.endsWith(".svg")}
-					className="size-full border border-border bg-muted object-cover"
+					className="size-full border border-border bg-muted object-contain"
 				/>
 			) : (
 				<div

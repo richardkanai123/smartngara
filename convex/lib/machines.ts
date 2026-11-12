@@ -53,13 +53,10 @@ export const createMachine = mutation({
             .first();
         if (existing) throw new Error("A machine with this title already exists");
 
-        const now = Date.now();
         return await ctx.db.insert("machines", {
             title,
             description: args.description.trim(),
             status: "idle",
-            createdAt: now,
-            updatedAt: now,
         });
     },
 });
@@ -108,7 +105,7 @@ export const updateMachine = mutation({
             throw new Error("Assign an order before setting status to working");
         }
 
-        const patch: Record<string, unknown> = { updatedAt: Date.now() };
+        const patch: Record<string, unknown> = {};
         if (args.title !== undefined) patch.title = args.title.trim();
         if (args.description !== undefined) {
             patch.description = args.description.trim();
@@ -149,16 +146,13 @@ export const assignOrderToMachine = mutation({
             throw new Error("Order is already assigned to a machine");
         }
 
-        const now = Date.now();
         await ctx.db.patch(args.machineId, {
             currentOrderId: args.orderId,
             status: "working",
-            updatedAt: now,
         });
         await ctx.db.patch(args.orderId, {
             machineId: args.machineId,
             status: order.status === "pending" ? "processing" : order.status,
-            updatedAt: now,
         });
 
         return { machineId: args.machineId, orderId: args.orderId };
@@ -179,19 +173,16 @@ export const unassignOrderFromMachine = mutation({
         }
 
         const order = await ctx.db.get(machine.currentOrderId);
-        const now = Date.now();
 
         if (order?.machineId === args.machineId) {
             await ctx.db.patch(machine.currentOrderId, {
                 machineId: undefined,
-                updatedAt: now,
             });
         }
 
         await ctx.db.patch(args.machineId, {
             currentOrderId: undefined,
             status: "idle",
-            updatedAt: now,
         });
 
         return args.machineId;

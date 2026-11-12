@@ -1,12 +1,11 @@
 "use client"
 
 import { ArrowSquareOut, CaretDown, List, SignOut } from "@phosphor-icons/react"
-import { format } from "date-fns"
 import Image from "next/image"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useTheme } from "next-themes"
-import { type ReactNode, useEffect, useState, useSyncExternalStore, useTransition } from "react"
+import { type ReactNode, useState, useSyncExternalStore, useTransition } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -25,6 +24,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 
+import { AdminClock } from "./admin-clock"
 import { ADMIN_NAV, activeNavItem } from "./admin-nav"
 
 function Brand() {
@@ -93,28 +93,7 @@ function SidebarFooter() {
 	)
 }
 
-function Clock() {
-	const [now, setNow] = useState<Date | null>(null)
-
-	useEffect(() => {
-		setNow(new Date())
-		const timer = setInterval(() => setNow(new Date()), 30_000)
-		return () => clearInterval(timer)
-	}, [])
-
-	return (
-		<p className="hidden min-w-36 text-right text-xs leading-tight text-muted-foreground tabular-nums md:block">
-			{now ? (
-				<>
-					<span className="block text-foreground">{format(now, "EEE, d MMM yyyy")}</span>
-					{format(now, "h:mm a")}
-				</>
-			) : null}
-		</p>
-	)
-}
-
-const subscribeNoop = () => () => {}
+const subscribeNoop = () => () => { }
 
 function AccountMenu() {
 	const router = useRouter()
@@ -214,7 +193,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 						</h1>
 						<p className="hidden truncate text-xs text-muted-foreground sm:block">{current.subtitle}</p>
 					</div>
-					<Clock />
+					<AdminClock />
 					<span aria-hidden className="hidden h-8 w-px bg-border md:block" />
 					<AccountMenu />
 				</header>

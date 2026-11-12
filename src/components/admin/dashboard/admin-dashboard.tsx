@@ -6,13 +6,16 @@ import type { ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
-import { ActivityFeed } from "./activity-feed"
-import { MachineStatusPanel } from "./machine-status-panel"
-import { OrdersOverview } from "./orders-overview"
-import { panelClass } from "./panel"
-import { CourierPanel, StaffPanel } from "./people-panels"
-import { QuickActions } from "./quick-actions"
-import { SummaryCards } from "./summary-cards"
+import { ActivityFeed } from "@/components/admin/dashboard/activity-feed"
+import { MachineStatusPanel } from "@/components/admin/dashboard/machine-status-panel"
+import { OrdersOverview } from "@/components/admin/dashboard/orders-overview"
+import { panelClass } from "@/components/admin/dashboard/panel"
+import { CourierPanel, StaffPanel } from "@/components/admin/dashboard/people-panels"
+import { QuickActions } from "@/components/admin/dashboard/quick-actions"
+import { SummaryCards } from "@/components/admin/dashboard/summary-cards"
+import type { AppRole } from "@convex/lib/authHelpers"
+import { AppError } from "@/components/app-error"
+import { useRouter } from "next/navigation"
 
 function DashboardGrid({
 	cards,
@@ -46,7 +49,7 @@ function Block({ className }: { className: string }) {
 	return <div className={cn(panelClass, "animate-pulse bg-muted/40", className)} />
 }
 
-function DashboardSkeleton() {
+export function DashboardSkeleton() {
 	return (
 		<DashboardGrid
 			cards={
@@ -71,10 +74,25 @@ function DashboardSkeleton() {
 				</>
 			}
 		/>
+
 	)
 }
 
-export function AdminDashboard() {
+export function AdminDashboard({ role }: { role: AppRole }) {
+	const router = useRouter()
+
+	if (role !== "admin") {
+		return (
+			<AppError
+				message="You need an admin account to view this dashboard."
+				onRetry={() => {
+					router.push("/admin")
+				}}
+			/>
+		)
+	}
+
+
 	const data = useQuery(api.lib.adminDashboard.getOpsOverview)
 
 	if (data === undefined) {

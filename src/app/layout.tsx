@@ -36,7 +36,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className={cn("font-mono", jetbrainsMono.variable, merriweatherHeading.variable)}>
       <body
-        className={`${fontSans.variable} ${fontSerif.variable} ${jetbrainsMono.variable} antialiased`}
+
       >
         <ThemeProvider
           attribute="class"
@@ -44,7 +44,7 @@ export default function RootLayout({
           enableSystem
           enableColorScheme
         >
-          <div className="flex min-h-dvh flex-col">
+          <div className={`${fontSans.variable} ${fontSerif.variable} ${jetbrainsMono.variable} antialiased flex min-h-dvh flex-col`}>
             <div className="w-full shrink-0">
               <Header />
             </div>
@@ -57,6 +57,6 @@ export default function RootLayout({
           <Toaster position="top-center" richColors closeButton />
         </ThemeProvider>
       </body>
-    </html>
+    </html >
   );
-}
+} 
