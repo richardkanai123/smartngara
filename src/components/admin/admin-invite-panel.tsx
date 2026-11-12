@@ -213,9 +213,9 @@ export function AdminInvitePanel() {
 	return (
 		<div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8">
 			<div>
-				<h1 className="font-heading text-2xl tracking-tight text-foreground">
+				<h2 className="font-heading text-2xl tracking-tight text-foreground">
 					Invite users
-				</h1>
+				</h2>
 				<p className="mt-2 text-sm text-muted-foreground">
 					Send a registration link with a preset role. Links expire after 7 days.
 				</p>

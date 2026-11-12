@@ -1,12 +1,5 @@
-import { Suspense } from "react"
-import { AdminInvitePanel } from "@/components/admin/admin-invite-panel"
+import { redirect } from "next/navigation"
 
-const AdminInvitePage = () => {
-	return (
-		<Suspense fallback={<div>Loading...</div>}>
-			<AdminInvitePanel />
-		</Suspense>
-	)
+export default function AdminInvitePage() {
+	redirect("/admin/settings")
 }
-
-export default AdminInvitePage

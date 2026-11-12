@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+<defs>
+ <linearGradient id="board" x1="57" y1="44" x2="198" y2="224" gradientUnits="userSpaceOnUse"><stop stop-color="#77E7D2"/><stop offset="1" stop-color="#087F91"/></linearGradient>
+ <linearGradient id="paper" x1="82" y1="65" x2="174" y2="204" gradientUnits="userSpaceOnUse"><stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#D6E9F6"/></linearGradient>
+ <linearGradient id="clip" x1="96" y1="25" x2="159" y2="62" gradientUnits="userSpaceOnUse"><stop stop-color="#DDF7FF"/><stop offset="1" stop-color="#6A9DBB"/></linearGradient>
+ <filter id="shadow" x="17" y="13" width="222" height="235"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>
+<ellipse cx="128" cy="226" rx="74" ry="13" fill="#020817" opacity=".28" filter="url(#shadow)"/>
+<path d="M62 54c0-8 7-15 15-15h102c8 0 15 7 15 15v155c0 8-7 15-15 15H77c-8 0-15-7-15-15V54Z" fill="url(#board)" stroke="#A9FFF0" stroke-width="3"/>
+<path d="M82 65h92c7 0 12 5 12 12v116c0 7-5 12-12 12H82c-7 0-12-5-12-12V77c0-7 5-12 12-12Z" fill="url(#paper)"/>
+<rect x="96" y="25" width="64" height="38" rx="10" fill="url(#clip)" stroke="#E6FAFF" stroke-width="3"/>
+<rect x="113" y="34" width="30" height="20" rx="6" fill="#3D718F"/>
+<path d="M94 99l8 8 15-17" stroke="#1AAE92" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M128 101h39" stroke="#6E8CA2" stroke-width="6" stroke-linecap="round"/>
+<path d="M94 137l8 8 15-17" stroke="#1AAE92" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M128 139h39" stroke="#6E8CA2" stroke-width="6" stroke-linecap="round"/>
+<circle cx="102" cy="177" r="8" stroke="#E8A83D" stroke-width="5"/>
+<path d="M128 177h39" stroke="#6E8CA2" stroke-width="6" stroke-linecap="round"/>
+<path d="M83 213h90" stroke="#075E70" stroke-width="4" stroke-linecap="round" opacity=".5"/>
+</svg>

@@ -10,8 +10,8 @@ export const machines = defineTable({
 		v.literal("unavailable"),
 	),
 	currentOrderId: v.optional(v.id("orders")),
-	createdAt: v.number(),
-	updatedAt: v.number(),
+	createdAt: v.optional(v.number()),
+	updatedAt: v.optional(v.number()),
 })
 	.index("by_title", ["title"])
 	.index("by_status", ["status"])

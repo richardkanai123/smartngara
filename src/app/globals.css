@@ -58,6 +58,9 @@
   --shadow-xl: 0px 4px 10px 0px hsl(0, 0%, 0% / 0.10), 0px 8px 10px -1px hsl(0, 0%, 0% / 0.10);
   --shadow-2xl: 0px 4px 10px 0px hsl(0, 0%, 0% / 0.25);
   --tracking-normal: -0.015em;
+  --status-working: oklch(0.56 0.13 156);
+  --status-idle: oklch(0.6 0.14 62);
+  --status-down: oklch(0.57 0.21 27);
 }
 
 .dark {
@@ -113,6 +116,9 @@
   --shadow-lg: 0px 8px 15px 0px hsl(0, 0%, 0% / 0.50), 0px 4px 6px -1px hsl(0, 0%, 0% / 0.50);
   --shadow-xl: 0px 8px 15px 0px hsl(0, 0%, 0% / 0.50), 0px 8px 10px -1px hsl(0, 0%, 0% / 0.50);
   --shadow-2xl: 0px 8px 15px 0px hsl(0, 0%, 0% / 1.25);
+  --status-working: oklch(0.76 0.15 158);
+  --status-idle: oklch(0.82 0.14 80);
+  --status-down: oklch(0.7 0.18 25);
 }
 
 @theme inline {
@@ -182,6 +188,9 @@
   --shadow-opacity: var(--shadow-opacity);
   --color-shadow-color: var(--shadow-color);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-status-working: var(--status-working);
+  --color-status-idle: var(--status-idle);
+  --color-status-down: var(--status-down);
 }
 
 @layer base {
