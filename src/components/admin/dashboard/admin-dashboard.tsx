@@ -13,9 +13,6 @@ import { panelClass } from "@/components/admin/dashboard/panel"
 import { CourierPanel, StaffPanel } from "@/components/admin/dashboard/people-panels"
 import { QuickActions } from "@/components/admin/dashboard/quick-actions"
 import { SummaryCards } from "@/components/admin/dashboard/summary-cards"
-import type { AppRole } from "@convex/lib/authHelpers"
-import { AppError } from "@/components/app-error"
-import { useRouter } from "next/navigation"
 
 function DashboardGrid({
 	cards,
@@ -78,21 +75,7 @@ export function DashboardSkeleton() {
 	)
 }
 
-export function AdminDashboard({ role }: { role: AppRole }) {
-	const router = useRouter()
-
-	if (role !== "admin") {
-		return (
-			<AppError
-				message="You need an admin account to view this dashboard."
-				onRetry={() => {
-					router.push("/admin")
-				}}
-			/>
-		)
-	}
-
-
+export function AdminDashboard() {
 	const data = useQuery(api.lib.adminDashboard.getOpsOverview)
 
 	if (data === undefined) {
