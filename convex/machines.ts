@@ -10,7 +10,7 @@ export const machines = defineTable({
 		v.literal("unavailable"),
 	),
 	currentOrderId: v.optional(v.id("orders")),
-	hamdledOrders: v.optional(v.array(v.id("orders"))),
+	handledOrders: v.optional(v.array(v.id("orders"))),
 })
 	.index("by_title", ["title"])
 	.index("by_status", ["status"])
