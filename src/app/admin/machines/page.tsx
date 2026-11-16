@@ -1,5 +1,5 @@
-import { AdminPlaceholder } from "@/components/admin/admin-placeholder"
+import { AdminMachinesPage } from "@/components/admin/machines/admin-machines-page"
 
-export default function AdminMachinesPage() {
-	return <AdminPlaceholder section="machines" />
+export default function AdminMachinesPageRoute() {
+	return <AdminMachinesPage />
 }

@@ -1,6 +1,7 @@
 import { ArrowLeft } from "@phosphor-icons/react/dist/ssr"
 import Image from "next/image"
 import Link from "next/link"
+import type { ReactNode } from "react"
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -9,15 +10,19 @@ import { PersonFigure } from "./art/person-art"
 import { panelClass } from "./dashboard/panel"
 import { type AdminSection, navItemFor } from "./shell/admin-nav"
 
-type PlaceholderSection = Exclude<AdminSection, "dashboard" | "settings">
+type PlaceholderSection = Exclude<AdminSection, "dashboard">
 
 const BLURB: Record<PlaceholderSection, string> = {
 	orders: "Search, filter and update every order from drop-off to delivery. Recent order activity is on the dashboard for now.",
+	invoices: "Billing and payment tracking. See the Invoices page in the sidebar for recent activity.",
 	machines: "A full fleet view with status history and maintenance notes. Live status for each machine is on the dashboard for now.",
-	staff: "Roster, shifts and contact details for your team. Invite new staff from Settings.",
-	couriers: "Courier roster, vehicles and delivery runs. Invite new couriers from Settings.",
+	racks: "Storage rack labels, capacity, and status. See the Racks page in the sidebar for the live list.",
+	staff: "Roster, shifts and contact details for your team. Invite users from Staff → invite.",
+	shifts: "Clock-ins and shift history. Use Shifts in the sidebar.",
+	couriers: "Courier roster, vehicles and delivery runs. Invite couriers from Staff → invite.",
 	customers: "Client profiles with order history and contact details.",
 	reports: "Revenue, order volume and machine use over time.",
+	settings: "Shop configuration and preferences.",
 }
 
 function SectionFigure({ section }: { section: PlaceholderSection }) {
@@ -47,11 +52,18 @@ function SectionFigure({ section }: { section: PlaceholderSection }) {
 	}
 }
 
-export function AdminPlaceholder({ section }: { section: PlaceholderSection }) {
+export function AdminPlaceholder({
+	section,
+	action,
+}: {
+	section: PlaceholderSection
+	action?: ReactNode
+}) {
 	const item = navItemFor(section)
 
 	return (
 		<div className="mx-auto w-full max-w-[1680px] p-4 md:p-6">
+			{action ? <div className="mb-4 flex justify-end">{action}</div> : null}
 			<section className={cn(panelClass, "flex flex-col items-center gap-6 px-6 py-16 text-center md:py-24")}>
 				<SectionFigure section={section} />
 				<div className="flex max-w-md flex-col gap-2">

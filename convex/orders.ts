@@ -36,6 +36,7 @@ export const orders = defineTable({
 	cancelledAt: v.optional(v.number()),
 	cancelledByStaffId: v.optional(v.id("staff")),
 	cancelledReason: v.optional(v.string()),
+	weight: v.optional(v.number())
 })
 	.index("by_clientId", ["clientId"])
 	.index("by_handledByStaffId", ["handledByStaffId"])

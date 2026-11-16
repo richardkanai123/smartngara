@@ -34,6 +34,7 @@ import {
 	USERNAME_REGEX,
 } from "@/lib/constants"
 import { authClient } from "@/lib/auth-client"
+import { startShiftWithRetry } from "@/lib/start-shift-with-retry"
 
 const inputClassName =
 	"h-11 border-transparent bg-muted px-3 text-sm text-foreground md:text-sm dark:bg-muted"
@@ -121,6 +122,7 @@ export function OnboardingForm() {
 	const reduceMotion = useReducedMotion()
 	const status = useQuery(api.lib.onboarding.getOnboardingStatus)
 	const completeOnboarding = useMutation(api.lib.onboarding.completeOnboarding)
+	const startShift = useMutation(api.lib.shifts.startShift)
 
 	const role: OnboardingRole =
 		status?.role === "staff" || status?.role === "courier"
@@ -236,6 +238,10 @@ export function OnboardingForm() {
 						? data.vehicleReg?.trim() || undefined
 						: undefined,
 			})
+
+			if (role === "staff") {
+				void startShiftWithRetry(startShift)
+			}
 
 			toast.success("Profile ready")
 			router.replace("/")

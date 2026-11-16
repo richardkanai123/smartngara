@@ -1,7 +1,14 @@
 export type StatusTone = "working" | "idle" | "down" | "route" | "off"
 
 export type MachineStatus = "idle" | "working" | "unavailable"
-export type StaffStatus = "on-duty" | "off-duty"
+export type RackStatus =
+	| "available"
+	| "occupied"
+	| "maintenance"
+	| "out-of-order"
+	| "full"
+export type RackSize = "small" | "medium" | "large"
+export type StaffStatus = "on-duty" | "off-duty" | "suspended" | "on-rest"
 export type CourierStatus = "available" | "in-transit" | "on-delivery" | "off-duty"
 
 export const TONE_TEXT: Record<StatusTone, string> = {
@@ -34,16 +41,51 @@ export const MACHINE_STATUS: Record<MachineStatus, { label: string; tone: Status
 	unavailable: { label: "Out of order", tone: "down" },
 }
 
+export const RACK_STATUS: Record<RackStatus, { label: string; tone: StatusTone }> = {
+	available: { label: "Available", tone: "working" },
+	occupied: { label: "Occupied", tone: "route" },
+	maintenance: { label: "Maintenance", tone: "idle" },
+	"out-of-order": { label: "Out of order", tone: "down" },
+	full: { label: "Full", tone: "off" },
+}
+
+export const RACK_SIZE_LABEL: Record<RackSize, string> = {
+	small: "Small",
+	medium: "Medium",
+	large: "Large",
+}
+
 export const STAFF_STATUS: Record<StaffStatus, { label: string; tone: StatusTone }> = {
 	"on-duty": { label: "On duty", tone: "working" },
 	"off-duty": { label: "Off duty", tone: "off" },
+	"on-rest": { label: "On rest", tone: "idle" },
+	suspended: { label: "Suspended", tone: "down" },
 }
+
+export const STAFF_ADMIN_STATUS: StaffStatus[] = [
+	"on-duty",
+	"off-duty",
+	"on-rest",
+	"suspended",
+]
 
 export const COURIER_STATUS: Record<CourierStatus, { label: string; tone: StatusTone }> = {
 	available: { label: "Available", tone: "working" },
 	"in-transit": { label: "In transit", tone: "route" },
 	"on-delivery": { label: "Delivering", tone: "route" },
 	"off-duty": { label: "Off duty", tone: "off" },
+}
+
+export type InviteStatus = "pending" | "accepted" | "revoked" | "expired"
+
+export const INVITE_STATUS: Record<
+	InviteStatus,
+	{ label: string; tone: StatusTone; variant?: "destructive" }
+> = {
+	pending: { label: "Pending", tone: "idle" },
+	accepted: { label: "Accepted", tone: "working" },
+	revoked: { label: "Revoked", tone: "down", variant: "destructive" },
+	expired: { label: "Expired", tone: "off" },
 }
 
 export const ORDER_STATUS_LABEL: Record<string, string> = {

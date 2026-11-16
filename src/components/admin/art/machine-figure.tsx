@@ -12,12 +12,13 @@ export function MachineFigure({
 	status,
 	className,
 }: {
-	status: MachineStatus
+	status?: MachineStatus
 	className?: string
 }) {
 	const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "")
 	const id = (name: string) => `${name}-${uid}`
-	const tone = TONE_VAR[MACHINE_STATUS[status].tone]
+	const neutral = status === undefined
+	const tone = neutral ? "#8FB4D0" : TONE_VAR[MACHINE_STATUS[status].tone]
 	const down = status === "unavailable"
 
 	const body = down
@@ -42,14 +43,19 @@ export function MachineFigure({
 					<stop style={{ stopColor: down ? mix(tone, 40, "#F2DCDC") : "#D8E8F5" }} />
 					<stop offset="1" style={{ stopColor: body[2] }} />
 				</linearGradient>
-				<radialGradient id={id("glass")} cx="112" cy="118" r="40" gradientUnits="userSpaceOnUse">
+				<linearGradient id={id("glass")} x1="82" y1="94" x2="174" y2="184" gradientUnits="userSpaceOnUse">
+					<stop style={{ stopColor: "#D7E8F4" }} />
+					<stop offset=".45" style={{ stopColor: "#8FA9C0" }} />
+					<stop offset="1" style={{ stopColor: "#314556" }} />
+				</linearGradient>
+				<radialGradient id={id("sheen")} cx="112" cy="118" r="40" gradientUnits="userSpaceOnUse">
 					<stop style={{ stopColor: glassSheen, stopOpacity: 0.9 }} />
 					<stop offset=".55" style={{ stopColor: tone, stopOpacity: 0 }} />
 					<stop offset="1" style={{ stopColor: "#10161c", stopOpacity: 0.22 }} />
 				</radialGradient>
 				<linearGradient id={id("rim")} x1="80" y1="91" x2="180" y2="190" gradientUnits="userSpaceOnUse">
-					<stop style={{ stopColor: mix(tone, 70, "white") }} />
-					<stop offset="1" style={{ stopColor: tone }} />
+					<stop style={{ stopColor: neutral ? "#E7F3FB" : mix(tone, 70, "white") }} />
+					<stop offset="1" style={{ stopColor: neutral ? "#7E9BB3" : tone }} />
 				</linearGradient>
 				<filter id={id("shadow")} x="18" y="14" width="220" height="232">
 					<feGaussianBlur stdDeviation="8" />
@@ -65,12 +71,12 @@ export function MachineFigure({
 			<path d="M188 31l22 12v174l-22 13V31Z" fill={`url(#${id("side")})`} stroke="#8DA9C1" strokeWidth="2" />
 			<rect x="80" y="38" width="91" height="34" rx="7" fill="#526D89" />
 			<rect x="88" y="45" width="38" height="20" rx="4" style={{ fill: down ? "#2A3442" : "#C5F4FF" }} />
-			<circle cx="148" cy="55" r="7" style={{ fill: tone }} />
+			<circle cx="148" cy="55" r="7" style={{ fill: neutral ? "#9BB4C9" : tone }} />
 			<circle cx="164" cy="55" r="4" fill={down ? "#6C8298" : "#F9C66B"} />
 			<circle cx="128" cy="139" r="53" fill="#405B76" stroke="#E8F5FF" strokeWidth="5" />
 			<circle cx="128" cy="139" r="43" fill={`url(#${id("rim")})`} stroke="#E8F5FF" strokeOpacity=".7" strokeWidth="4" />
-			<circle cx="128" cy="139" r="34" fill={tone} />
-			<circle cx="128" cy="139" r="34" fill={`url(#${id("glass")})`} />
+			<circle cx="128" cy="139" r="34" fill={neutral ? `url(#${id("glass")})` : tone} />
+			{neutral ? null : <circle cx="128" cy="139" r="34" fill={`url(#${id("sheen")})`} />}
 			<circle cx="128" cy="139" r="33" fill="none" stroke="white" strokeOpacity="0.28" strokeWidth="1.5" />
 			<g
 				style={{ transformOrigin: "128px 139px" }}
@@ -78,7 +84,7 @@ export function MachineFigure({
 			>
 				<path
 					d="M102 125c10-17 31-24 48-13 10 7 15 18 14 30-10-10-23-14-36-10-10 3-18 9-24 19-6-8-7-18-2-26Z"
-					fill={mix(tone, 12, "white")}
+					fill={neutral ? "#E7F2FA" : mix(tone, 12, "white")}
 					opacity={down ? 0.42 : 0.72}
 				/>
 			</g>

@@ -2,6 +2,39 @@ import { mutation, query } from "../_generated/server";
 import { requireRole } from "./authHelpers";
 import { v } from "convex/values";
 
+export const listMachinesForAdmin = query({
+    args: {},
+    handler: async (ctx) => {
+        await requireRole(ctx, ["admin", "staff"]);
+        const machines = await ctx.db.query("machines").collect();
+        const machineRows = await Promise.all(
+            machines.map(async (m) => {
+                const currentOrder = m.currentOrderId
+                    ? await ctx.db.get(m.currentOrderId)
+                    : null;
+                return {
+                    id: m._id,
+                    title: m.title,
+                    description: m.description,
+                    status: m.status,
+                    maxWeight: m.maxWeight,
+                    currentOrderId: m.currentOrderId ?? null,
+                    currentOrderNumber: currentOrder?.orderNumber ?? null,
+                    updatedAt: m._creationTime,
+                };
+            }),
+        );
+        return {
+            machines: machineRows,
+            counts: {
+                idle: machines.filter((m) => m.status === "idle").length,
+                working: machines.filter((m) => m.status === "working").length,
+                unavailable: machines.filter((m) => m.status === "unavailable").length,
+            },
+        };
+    },
+});
+
 export const listMachines = query({
     args: {
         status: v.optional(
@@ -41,9 +74,10 @@ export const createMachine = mutation({
     args: {
         title: v.string(),
         description: v.string(),
+        maxWeight: v.number(),
     },
     handler: async (ctx, args) => {
-        await requireRole(ctx, ["admin", "staff"]);
+        await requireRole(ctx, ["admin"]);
         const title = args.title.trim();
         if (!title) throw new Error("Title is required");
 
@@ -57,6 +91,7 @@ export const createMachine = mutation({
             title,
             description: args.description.trim(),
             status: "idle",
+            maxWeight: args.maxWeight,
         });
     },
 });
@@ -185,6 +220,22 @@ export const unassignOrderFromMachine = mutation({
             status: "idle",
         });
 
+        return args.machineId;
+    },
+});
+
+export const deleteMachine = mutation({
+    args: {
+        machineId: v.id("machines"),
+    },
+    handler: async (ctx, args) => {
+        await requireRole(ctx, ["admin"]);
+        const machine = await ctx.db.get(args.machineId);
+        if (!machine) throw new Error("Machine not found");
+        if (machine.currentOrderId) {
+            throw new Error("Cannot delete a machine with an assigned order");
+        }
+        await ctx.db.delete(args.machineId);
         return args.machineId;
     },
 });

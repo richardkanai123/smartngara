@@ -44,17 +44,17 @@ export default function RootLayout({
           enableSystem
           enableColorScheme
         >
-          <div className="flex min-h-dvh flex-col">
-            <div className="w-full shrink-0">
-              <Header />
-            </div>
-            <main className="min-h-0 flex-1 pt-(--app-header-space) pb-(--app-footer-space)">
-              <ConvexClientProvider>
+          <ConvexClientProvider>
+            <div className="flex min-h-dvh flex-col">
+              <div className="w-full shrink-0">
+                <Header />
+              </div>
+              <main className="min-h-0 flex-1 pt-(--app-header-space) pb-(--app-footer-space)">
                 {children}
-              </ConvexClientProvider>
-            </main>
-          </div>
-          <Toaster position="top-center" richColors closeButton />
+              </main>
+            </div>
+            <Toaster position="top-center" richColors closeButton />
+          </ConvexClientProvider>
         </ThemeProvider>
       </body>
     </html>

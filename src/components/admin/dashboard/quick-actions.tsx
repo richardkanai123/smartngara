@@ -4,12 +4,14 @@ import Link from "next/link"
 
 import { cn } from "@/lib/utils"
 
+import { ADMIN_INVITE_PATH } from "@/components/admin/shell/admin-nav"
+
 import { panelClass } from "./panel"
 
 const ACTIONS: { href: string; label: string; icon: Icon; primary?: boolean }[] = [
 	{ href: "/admin/orders", label: "New order", icon: Plus, primary: true },
 	{ href: "/admin/machines", label: "Check machines", icon: WashingMachine },
-	{ href: "/admin/settings", label: "Invite staff", icon: UserPlus },
+	{ href: ADMIN_INVITE_PATH, label: "Invite users", icon: UserPlus },
 ]
 
 export function QuickActions() {

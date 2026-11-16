@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation"
 
 export default function AdminInvitePage() {
-	redirect("/admin/settings")
+	redirect("/admin/staff/invite")
 }

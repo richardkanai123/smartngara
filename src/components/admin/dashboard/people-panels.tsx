@@ -1,5 +1,6 @@
 import Link from "next/link"
 
+import { ADMIN_INVITE_PATH } from "@/components/admin/shell/admin-nav"
 import { cn } from "@/lib/utils"
 
 import { PersonAvatar, type PersonKind } from "../art/person-art"
@@ -30,11 +31,11 @@ function PeopleList({ kind, rows }: { kind: PersonKind; rows: PersonRow[] }) {
 	)
 }
 
-function EmptyInvite({ who }: { who: string }) {
+function EmptyInvite({ who, inviteHref }: { who: string; inviteHref: string }) {
 	return (
 		<PanelEmpty>
 			<p>No {who} on the roster yet.</p>
-			<Link href="/admin/settings" className="text-primary hover:underline hover:underline-offset-4">
+			<Link href={inviteHref} className="text-primary hover:underline hover:underline-offset-4">
 				Send an invite
 			</Link>
 		</PanelEmpty>
@@ -43,16 +44,27 @@ function EmptyInvite({ who }: { who: string }) {
 
 export function StaffPanel({ staff }: { staff: StaffRow[] }) {
 	const onDuty = staff.filter((s) => s.status === "on-duty").length
+	const STAFF_RANK = {
+		suspended: 0,
+		"on-rest": 1,
+		"on-duty": 2,
+		"off-duty": 3,
+	} as const
 	const rows: PersonRow[] = staff.map((s) => ({
 		id: s.id,
 		name: s.name,
-		...STAFF_STATUS[s.status],
-		rank: s.status === "on-duty" ? 0 : 1,
+		label: STAFF_STATUS[s.status].label,
+		tone: STAFF_STATUS[s.status].tone,
+		rank: STAFF_RANK[s.status],
 	}))
 
 	return (
 		<Panel title="Staff" meta={`${onDuty} of ${staff.length} on duty`} href="/admin/staff">
-			{rows.length === 0 ? <EmptyInvite who="staff" /> : <PeopleList kind="staff" rows={rows} />}
+			{rows.length === 0 ? (
+				<EmptyInvite who="staff" inviteHref={ADMIN_INVITE_PATH} />
+			) : (
+				<PeopleList kind="staff" rows={rows} />
+			)}
 		</Panel>
 	)
 }
@@ -71,7 +83,11 @@ export function CourierPanel({ couriers }: { couriers: CourierRow[] }) {
 
 	return (
 		<Panel title="Couriers" meta={`${onRoute} on route`} href="/admin/couriers">
-			{rows.length === 0 ? <EmptyInvite who="couriers" /> : <PeopleList kind="courier" rows={rows} />}
+			{rows.length === 0 ? (
+				<EmptyInvite who="couriers" inviteHref={ADMIN_INVITE_PATH} />
+			) : (
+				<PeopleList kind="courier" rows={rows} />
+			)}
 		</Panel>
 	)
 }

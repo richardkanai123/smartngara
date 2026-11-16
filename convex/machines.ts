@@ -11,10 +11,12 @@ export const machines = defineTable({
 	),
 	currentOrderId: v.optional(v.id("orders")),
 	handledOrders: v.optional(v.array(v.id("orders"))),
+	maxWeight: v.number(),
 })
 	.index("by_title", ["title"])
 	.index("by_status", ["status"])
-	.index("by_currentOrderId", ["currentOrderId"]);
+	.index("by_currentOrderId", ["currentOrderId"])
+	.index("by_maxWeight", ["maxWeight"]);
 
 
 

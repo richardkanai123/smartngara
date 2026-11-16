@@ -10,3 +10,17 @@ export const APP_ROLES: readonly AppRole[] = [
 	"courier",
 	"staff",
 ] as const;
+
+export const APP_ROLE_LABELS: Record<AppRole, string> = {
+	admin: "Admin",
+	client: "Client",
+	courier: "Courier",
+	staff: "Staff",
+}
+
+export function formatAppRole(role: string | null | undefined): string {
+	if (role && role in APP_ROLE_LABELS) {
+		return APP_ROLE_LABELS[role as AppRole]
+	}
+	return "Member"
+}

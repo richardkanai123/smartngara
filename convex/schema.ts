@@ -10,6 +10,7 @@ import { notifications } from "./notifications";
 import { orders } from "./orders";
 import { racks } from "./racks";
 import { staff } from "./staff";
+import { staffShifts } from "./staffShifts";
 import { transactions } from "./transactions";
 import { machines } from "./machines";
 import { userRoles } from "./userRoles";
@@ -20,6 +21,7 @@ export default defineSchema({
 	invites,
 	clients,
 	staff,
+	staffShifts,
 	couriers,
 	counters,
 	machines,
@@ -35,6 +37,7 @@ export type UserRole = Doc<"userRoles">;
 export type Invite = Doc<"invites">;
 export type Client = Doc<"clients">;
 export type Staff = Doc<"staff">;
+export type StaffShift = Doc<"staffShifts">;
 export type Courier = Doc<"couriers">;
 export type Counter = Doc<"counters">;
 export type Machine = Doc<"machines">;

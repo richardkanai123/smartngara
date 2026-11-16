@@ -7,7 +7,7 @@ export const staff = defineTable({
     email: v.string(),
     phone: v.string(),
     idNumber: v.optional(v.string()),
-    status: v.union(v.literal("on-duty"), v.literal("off-duty")),
+    status: v.union(v.literal("on-duty"), v.literal("off-duty"), v.literal("suspended"), v.literal("on-rest")),
     onboardingCompletedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),

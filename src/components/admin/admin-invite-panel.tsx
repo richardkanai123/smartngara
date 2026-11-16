@@ -50,6 +50,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table"
+import { InviteStatusChip } from "@/components/admin/invite-status-chip"
 
 const inviteFormSchema = z.object({
 	email: z.email("Enter a valid email address"),
@@ -59,21 +60,20 @@ const inviteFormSchema = z.object({
 const inputClassName =
 	"h-11 border-transparent bg-muted px-3 text-sm text-foreground md:text-sm dark:bg-muted"
 
-const roleLabels: Record<"client" | "courier" | "staff", string> = {
+type InviteRole = "client" | "courier" | "staff"
+
+const roleLabels: Record<InviteRole, string> = {
 	client: "Client",
 	courier: "Courier",
 	staff: "Staff",
 }
 
-function statusLabel(status: string): string {
-	if (status === "pending") return "Pending"
-	if (status === "accepted") return "Accepted"
-	if (status === "revoked") return "Revoked"
-	if (status === "expired") return "Expired"
-	return status
+type AdminInvitePanelProps = {
+	/** Lock invites to one role and filter the table to that role. */
+	roleFilter?: InviteRole
 }
 
-export function AdminInvitePanel() {
+export function AdminInvitePanel({ roleFilter }: AdminInvitePanelProps = {}) {
 	const { isAuthenticated, isLoading: isAuthLoading } = useConvexAuth()
 	const createInvite = useMutation(api.lib.invites.createInvite)
 	const revokeInvite = useMutation(api.lib.invites.revokeInvite)
@@ -89,7 +89,7 @@ export function AdminInvitePanel() {
 		resolver: zodResolver(inviteFormSchema),
 		defaultValues: {
 			email: "",
-			role: "client",
+			role: roleFilter ?? "client",
 		},
 		mode: "onChange",
 	})
@@ -159,6 +159,15 @@ export function AdminInvitePanel() {
 		)
 	}
 
+	const visibleInvites = roleFilter
+		? invites.filter((invite) => invite.role === roleFilter)
+		: invites
+
+	const heading = roleFilter ? `Invite ${roleLabels[roleFilter].toLowerCase()}` : "Invite users"
+	const subheading = roleFilter
+		? `Send a registration link for a new ${roleLabels[roleFilter].toLowerCase()} member. Links expire after 7 days.`
+		: "Send a registration link with a preset role. Links expire after 7 days."
+
 	async function onSubmit(data: z.infer<typeof inviteFormSchema>) {
 		if (inviteEligibility && !inviteEligibility.canInvite) {
 			toast.error(
@@ -171,7 +180,7 @@ export function AdminInvitePanel() {
 		try {
 			const result = await createInvite({
 				email: data.email,
-				role: data.role,
+				role: roleFilter ?? data.role,
 			})
 			toast.success(`Invitation created for ${result.email}`)
 			form.reset({ email: "", role: data.role })
@@ -213,12 +222,8 @@ export function AdminInvitePanel() {
 	return (
 		<div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8">
 			<div>
-				<h2 className="font-heading text-2xl tracking-tight text-foreground">
-					Invite users
-				</h2>
-				<p className="mt-2 text-sm text-muted-foreground">
-					Send a registration link with a preset role. Links expire after 7 days.
-				</p>
+				<h2 className="font-heading text-2xl tracking-tight text-foreground">{heading}</h2>
+				<p className="mt-2 text-sm text-muted-foreground">{subheading}</p>
 			</div>
 
 			<Card>
@@ -257,34 +262,41 @@ export function AdminInvitePanel() {
 								)}
 							/>
 
-							<Controller
-								name="role"
-								control={form.control}
-								render={({ field, fieldState }) => (
-									<Field data-invalid={fieldState.invalid}>
-										<FieldLabel>Role</FieldLabel>
-										<Select
-											value={field.value}
-											onValueChange={field.onChange}
-										>
-											<SelectTrigger className={inputClassName}>
-												<SelectValue placeholder="Select role" />
-											</SelectTrigger>
-											<SelectContent>
-												<SelectItem value="client">Client</SelectItem>
-												<SelectItem value="courier">Courier</SelectItem>
-												<SelectItem value="staff">Staff</SelectItem>
-											</SelectContent>
-										</Select>
-										<FieldDescription>
-											Admin accounts cannot be created via invite.
-										</FieldDescription>
-										{fieldState.invalid && (
-											<FieldError errors={[fieldState.error]} />
-										)}
-									</Field>
-								)}
-							/>
+							{roleFilter ? (
+								<Field>
+									<FieldLabel>Role</FieldLabel>
+									<p className="text-xs font-medium text-foreground">{roleLabels[roleFilter]}</p>
+									<FieldDescription>
+										This invite is for {roleLabels[roleFilter].toLowerCase()} accounts only.
+									</FieldDescription>
+								</Field>
+							) : (
+								<Controller
+									name="role"
+									control={form.control}
+									render={({ field, fieldState }) => (
+										<Field data-invalid={fieldState.invalid}>
+											<FieldLabel>Role</FieldLabel>
+											<Select value={field.value} onValueChange={field.onChange}>
+												<SelectTrigger className={inputClassName}>
+													<SelectValue placeholder="Select role" />
+												</SelectTrigger>
+												<SelectContent>
+													<SelectItem value="client">Client</SelectItem>
+													<SelectItem value="courier">Courier</SelectItem>
+													<SelectItem value="staff">Staff</SelectItem>
+												</SelectContent>
+											</Select>
+											<FieldDescription>
+												Admin accounts cannot be created via invite.
+											</FieldDescription>
+											{fieldState.invalid && (
+												<FieldError errors={[fieldState.error]} />
+											)}
+										</Field>
+									)}
+								/>
+							)}
 						</FieldGroup>
 					</form>
 
@@ -311,7 +323,7 @@ export function AdminInvitePanel() {
 					<CardDescription>Up to 100 most recent invites.</CardDescription>
 				</CardHeader>
 				<CardContent>
-					{invites.length === 0 ? (
+					{visibleInvites.length === 0 ? (
 						<p className="text-sm text-muted-foreground">No invitations yet.</p>
 					) : (
 						<Table>
@@ -325,11 +337,13 @@ export function AdminInvitePanel() {
 								</TableRow>
 							</TableHeader>
 							<TableBody>
-								{invites.map((invite) => (
+								{visibleInvites.map((invite) => (
 									<TableRow key={invite._id}>
 										<TableCell className="font-medium">{invite.email}</TableCell>
 										<TableCell>{roleLabels[invite.role]}</TableCell>
-										<TableCell>{statusLabel(invite.status)}</TableCell>
+										<TableCell>
+											<InviteStatusChip status={invite.status} />
+										</TableCell>
 										<TableCell>
 											{format(invite.expiresAt, "MMM d, yyyy")}
 										</TableCell>

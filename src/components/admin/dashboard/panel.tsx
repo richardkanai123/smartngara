@@ -1,27 +1,29 @@
 import { ArrowRight } from "@phosphor-icons/react/dist/ssr"
 import Link from "next/link"
-import type { ReactNode } from "react"
+import { forwardRef, type ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
 export const panelClass =
 	"border border-border bg-card text-card-foreground shadow-[inset_0_1px_0_color-mix(in_oklch,var(--foreground)_5%,transparent)]"
 
-export function Panel({
-	title,
-	meta,
-	href,
-	children,
-	className,
-}: {
-	title: string
-	meta?: ReactNode
-	href?: string
-	children: ReactNode
-	className?: string
-}) {
+export const Panel = forwardRef<
+	HTMLElement,
+	{
+		title: string
+		meta?: ReactNode
+		href?: string
+		children: ReactNode
+		className?: string
+		id?: string
+	}
+>(function Panel({ title, meta, href, children, className, id }, ref) {
 	return (
-		<section className={cn(panelClass, "flex min-w-0 flex-col", className)}>
+		<section
+			ref={ref}
+			id={id}
+			className={cn(panelClass, "flex min-w-0 flex-col", className)}
+		>
 			<header className="flex items-center justify-between gap-3 px-4 pt-4 pb-3">
 				<div className="flex min-w-0 items-baseline gap-2">
 					<h2 className="truncate text-sm font-semibold tracking-tight">{title}</h2>
@@ -40,7 +42,7 @@ export function Panel({
 			{children}
 		</section>
 	)
-}
+})
 
 export function PanelEmpty({ children }: { children: ReactNode }) {
 	return (
