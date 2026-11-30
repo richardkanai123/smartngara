@@ -1,5 +1,5 @@
-import { AdminPlaceholder } from "@/components/admin/admin-placeholder"
+import { AdminOrdersPage } from "@/components/admin/orders/admin-orders-page"
 
-export default function AdminOrdersPage() {
-	return <AdminPlaceholder section="orders" />
+export default function AdminOrdersPageRoute() {
+	return <AdminOrdersPage />
 }

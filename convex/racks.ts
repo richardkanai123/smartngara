@@ -13,6 +13,7 @@ export const racks = defineTable({
 		v.literal("full"),
 	),
 	maxOrders: v.number(),
+	currentOrders: v.optional(v.id("orders")),
 	isReserved: v.boolean(),
 	createdAt: v.number(),
 	updatedAt: v.number(),

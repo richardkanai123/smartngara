@@ -8,26 +8,14 @@ import { RackFigure } from "@/components/admin/art/rack-figure"
 import { Panel, PanelEmpty } from "@/components/admin/dashboard/panel"
 import { panelClass } from "@/components/admin/dashboard/panel"
 import { AdminBackLink } from "@/components/admin/shell/admin-back-link"
-import type { RackStatus } from "@/components/admin/status"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 
 import { AddNewRack } from "./add-new-rack"
+import { RackFleetFilterTabs, type RackFleetStatusFilter } from "./rack-fleet-filter-tabs"
 import { RackFleetGrid, RackFleetStatusLegend } from "./rack-fleet-grid"
 import { RackManageSheet } from "./rack-manage-sheet"
 import type { FleetRackRow } from "./types"
-
-type StatusFilter = RackStatus | "all"
-
-const FILTER_TABS: { value: StatusFilter; label: string }[] = [
-	{ value: "all", label: "All" },
-	{ value: "available", label: "Available" },
-	{ value: "occupied", label: "Occupied" },
-	{ value: "full", label: "Full" },
-	{ value: "maintenance", label: "Maintenance" },
-	{ value: "out-of-order", label: "Out of order" },
-]
 
 function RacksPageSkeleton() {
 	return (
@@ -71,7 +59,7 @@ export function AdminRacksPage() {
 	const data = useQuery(api.lib.racks.listRacksForAdmin)
 	const currentUser = useQuery(api.lib.userRoles.getCurrentUserWithRole)
 	const canManageFleet = currentUser?.role === "admin"
-	const [filter, setFilter] = useState<StatusFilter>("all")
+	const [filter, setFilter] = useState<RackFleetStatusFilter>("all")
 	const [selected, setSelected] = useState<FleetRackRow | null>(null)
 	const [sheetOpen, setSheetOpen] = useState(false)
 	const fleetPanelRef = useRef<HTMLElement>(null)
@@ -142,26 +130,13 @@ export function AdminRacksPage() {
 					</PanelEmpty>
 				) : (
 					<>
-						<div className="border-b border-border px-4 pb-3">
-							<Tabs
+						<div className="border-b border-border px-4 pt-1 pb-3">
+							<RackFleetFilterTabs
 								value={filter}
-								onValueChange={(value) => setFilter(value as StatusFilter)}
-							>
-								<TabsList variant="line" className="h-9 w-full justify-start overflow-x-auto sm:w-auto">
-									{FILTER_TABS.map((tab) => (
-										<TabsTrigger key={tab.value} value={tab.value} className="text-xs">
-											{tab.label}
-											{tab.value === "all" ? (
-												<span className="ml-1.5 tabular-nums text-muted-foreground">{total}</span>
-											) : (
-												<span className="ml-1.5 tabular-nums text-muted-foreground">
-													{data.counts[tab.value]}
-												</span>
-											)}
-										</TabsTrigger>
-									))}
-								</TabsList>
-							</Tabs>
+								onValueChange={setFilter}
+								counts={data.counts}
+								total={total}
+							/>
 						</div>
 						<RackFleetGrid
 							racks={visible}

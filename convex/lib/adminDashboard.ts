@@ -80,8 +80,9 @@ export const getOpsOverview = query({
 					title: m.title,
 					description: m.description,
 					status: m.status,
+					currentOrderId: m.currentOrderId ?? null,
 					currentOrderNumber: currentOrder?.orderNumber ?? null,
-					updatedAt: m.updatedAt,
+					updatedAt: m._creationTime,
 				};
 			}),
 		);

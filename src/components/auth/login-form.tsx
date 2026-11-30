@@ -1,6 +1,8 @@
 "use client"
 
+import { api } from "@convex/_generated/api"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useMutation } from "convex/react"
 import { HomeIcon, Loader2, EyeIcon, EyeOffIcon } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -20,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { authClient } from "@/lib/auth-client"
+import { shiftStartSucceeded, startShiftWithRetry } from "@/lib/start-shift-with-retry"
 import LogoutBtn from "./logout-btn"
 import { AuthSplit } from "./Authsplit"
 
@@ -37,6 +40,7 @@ export const LoginForm = () => {
     const [isLoading, startTransition] = useTransition()
     const [showPassword, setShowPassword] = useState(false)
     const router = useRouter()
+    const startShift = useMutation(api.lib.shifts.startShift)
     const form = useForm<z.infer<typeof formSchema>>({
         resolver: zodResolver(formSchema),
         defaultValues: {
@@ -57,9 +61,15 @@ export const LoginForm = () => {
                         rememberMe: data.rememberMe,
                     },
                     {
-                        onSuccess: () => {
+                        onSuccess: async () => {
                             toast.success("Logged in successfully")
                             form.reset()
+
+                            const shiftResult = await startShiftWithRetry(startShift)
+                            if (shiftStartSucceeded(shiftResult)) {
+                                toast.success("Shift started — you are on duty")
+                            }
+
                             router.push("/")
                         },
                         onError: ({ error }) => {

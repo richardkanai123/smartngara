@@ -3,7 +3,7 @@
 import { api } from "@convex/_generated/api"
 import { useConvexAuth, useQuery } from "convex/react"
 import { usePathname, useRouter } from "next/navigation"
-import { useEffect } from "react"
+import { Suspense, useEffect } from "react"
 
 const AUTH_PATHS = new Set(["/login", "/register", "/reset-password"])
 
@@ -12,6 +12,14 @@ function isAdminPath(pathname: string) {
 }
 
 export function OnboardingGate({ children }: { children: React.ReactNode }) {
+	return (
+		<Suspense fallback={children}>
+			<OnboardingGateInner>{children}</OnboardingGateInner>
+		</Suspense>
+	)
+}
+
+function OnboardingGateInner({ children }: { children: React.ReactNode }) {
 	const pathname = usePathname()
 	const router = useRouter()
 	const { isAuthenticated, isLoading: isAuthLoading } = useConvexAuth()

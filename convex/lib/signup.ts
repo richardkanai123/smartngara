@@ -3,6 +3,7 @@ import type { GenericMutationCtx, GenericQueryCtx } from "convex/server";
 import type { DataModel, Doc } from "../_generated/dataModel";
 import { mutation, query } from "../_generated/server";
 import type { AppRole } from "./authHelpers";
+import { linkWalkInClientForSignup } from "./clientHelpers";
 import { requireAuthUser, upsertUserRole } from "./authHelpers";
 
 type InviteCtx = GenericQueryCtx<DataModel> | GenericMutationCtx<DataModel>;
@@ -35,10 +36,13 @@ async function ensureProfileForRole(
 				.first();
 			if (existing) return { created: false };
 
+			const linked = await linkWalkInClientForSignup(ctx, user);
+			if (linked) return { created: false };
+
 			await ctx.db.insert("clients", {
 				userId,
 				name,
-				phone,
+				phone: phone || undefined,
 				email,
 				isWalkIn: false,
 				createdAt: now,

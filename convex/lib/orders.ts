@@ -1,0 +1,344 @@
+import { v } from "convex/values";
+import type { GenericMutationCtx } from "convex/server";
+import type { DataModel, Id } from "../_generated/dataModel";
+import { mutation, query } from "../_generated/server";
+import { orderItem } from "../orders";
+import { requireRole } from "./authHelpers";
+import {
+	allocateOrderNumber,
+	resolveOrderHandlerStaffId,
+} from "./clientHelpers";
+
+const ACTIVE_ORDER_STATUSES = new Set([
+	"pending",
+	"processing",
+	"ready-for-pickup",
+	"in-transit",
+	"on-delivery",
+]);
+
+async function assertRackAcceptsOrder(
+	ctx: GenericMutationCtx<DataModel>,
+	rackId: Id<"racks">,
+) {
+	const rack = await ctx.db.get(rackId);
+	if (!rack) throw new Error("Rack not found");
+	if (rack.status === "maintenance" || rack.status === "out-of-order") {
+		throw new Error("This rack cannot accept orders right now");
+	}
+	if (rack.isReserved) {
+		throw new Error("This rack is reserved");
+	}
+
+	const orders = await ctx.db
+		.query("orders")
+		.withIndex("by_rackId", (q) => q.eq("rackId", rackId))
+		.collect();
+	const activeOrderCount = orders.filter((o) => ACTIVE_ORDER_STATUSES.has(o.status)).length;
+	if (activeOrderCount >= rack.maxOrders) {
+		throw new Error("This rack is at capacity");
+	}
+}
+
+async function syncRackStatusAfterOrderChange(
+	ctx: GenericMutationCtx<DataModel>,
+	rackId: Id<"racks">,
+) {
+	const rack = await ctx.db.get(rackId);
+	if (!rack) return;
+	if (rack.status === "maintenance" || rack.status === "out-of-order") {
+		return;
+	}
+
+	const orders = await ctx.db
+		.query("orders")
+		.withIndex("by_rackId", (q) => q.eq("rackId", rackId))
+		.collect();
+	const activeOrderCount = orders.filter((o) => ACTIVE_ORDER_STATUSES.has(o.status)).length;
+
+	let status: typeof rack.status = "available";
+	if (activeOrderCount >= rack.maxOrders) {
+		status = "full";
+	} else if (activeOrderCount > 0) {
+		status = "occupied";
+	}
+
+	if (status !== rack.status) {
+		await ctx.db.patch(rackId, { status, updatedAt: Date.now() });
+	}
+}
+
+const RECENT_ORDERS_LIMIT = 40;
+
+export const getOrderDetailForAdmin = query({
+	args: {
+		orderId: v.id("orders"),
+	},
+	handler: async (ctx, args) => {
+		await requireRole(ctx, ["admin", "staff"]);
+
+		const order = await ctx.db.get(args.orderId);
+		if (!order) return null;
+
+		const [client, staff, rack, machine, delivery] = await Promise.all([
+			ctx.db.get(order.clientId),
+			ctx.db.get(order.handledByStaffId),
+			order.rackId ? ctx.db.get(order.rackId) : null,
+			order.machineId ? ctx.db.get(order.machineId) : null,
+			order.deliveryId ? ctx.db.get(order.deliveryId) : null,
+		]);
+
+		let pickupCourier: { id: Id<"couriers">; name: string } | null = null;
+		let deliveryCourier: { id: Id<"couriers">; name: string } | null = null;
+
+		if (delivery?.pickupCourierId) {
+			const courier = await ctx.db.get(delivery.pickupCourierId);
+			if (courier) {
+				pickupCourier = { id: courier._id, name: courier.name };
+			}
+		}
+		if (delivery?.deliveryCourierId) {
+			const courier = await ctx.db.get(delivery.deliveryCourierId);
+			if (courier) {
+				deliveryCourier = { id: courier._id, name: courier.name };
+			}
+		}
+
+		return {
+			id: order._id,
+			orderNumber: order.orderNumber,
+			status: order.status,
+			items: order.items,
+			requiresLogistics: order.requiresLogistics,
+			ironing: order.ironing,
+			instructions: order.instructions ?? null,
+			ironingFee: order.ironingFee ?? null,
+			orderFee: order.orderFee ?? null,
+			weight: order.weight ?? null,
+			createdAt: order.createdAt,
+			updatedAt: order.updatedAt,
+			completedAt: order.completedAt ?? null,
+			cancelledAt: order.cancelledAt ?? null,
+			cancelledReason: order.cancelledReason ?? null,
+			client: client
+				? {
+						id: client._id,
+						name: client.name,
+						phone: client.phone ?? null,
+						email: client.email ?? null,
+						isWalkIn: client.isWalkIn,
+					}
+				: null,
+			staff: staff
+				? {
+						id: staff._id,
+						name: staff.name,
+					}
+				: null,
+			rack: rack
+				? {
+						id: rack._id,
+						label: rack.label,
+						location: rack.location,
+					}
+				: null,
+			machine: machine
+				? {
+						id: machine._id,
+						title: machine.title,
+						status: machine.status,
+					}
+				: null,
+			delivery: delivery
+				? {
+						id: delivery._id,
+						status: delivery.status,
+						kind: delivery.kind,
+						pickupCourier,
+						deliveryCourier,
+					}
+				: null,
+		};
+	},
+});
+
+export const listRecentOrdersForCounter = query({
+	args: {},
+	handler: async (ctx) => {
+		await requireRole(ctx, ["admin", "staff"]);
+
+		const orders = await ctx.db
+			.query("orders")
+			.withIndex("by_createdAt")
+			.order("desc")
+			.take(RECENT_ORDERS_LIMIT);
+
+		const rows = await Promise.all(
+			orders.map(async (order) => {
+				const client = await ctx.db.get(order.clientId);
+				const staff = await ctx.db.get(order.handledByStaffId);
+				return {
+					id: order._id,
+					orderNumber: order.orderNumber,
+					status: order.status,
+					clientName: client?.name ?? "Unknown client",
+					clientIsWalkIn: client?.isWalkIn ?? false,
+					staffName: staff?.name ?? "Unknown",
+					itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+					createdAt: order.createdAt,
+				};
+			}),
+		);
+
+		return { orders: rows, shown: rows.length };
+	},
+});
+
+const ORDERS_TABLE_LIMIT = 100;
+
+export const getOrdersOverviewForAdmin = query({
+	args: {},
+	handler: async (ctx) => {
+		await requireRole(ctx, ["admin", "staff"]);
+
+		const allOrders = await ctx.db
+			.query("orders")
+			.withIndex("by_createdAt")
+			.order("desc")
+			.collect();
+
+		const counts = {
+			pending: 0,
+			in_transit: 0,
+			received: 0,
+			processing: 0,
+			ready_for_pickup: 0,
+			in_delivery: 0,
+			delivered: 0,
+			cancelled: 0,
+		};
+
+		for (const order of allOrders) {
+			const key = order.status as keyof typeof counts;
+			if (key in counts) counts[key]++;
+		}
+
+		const activeTotal =
+			counts.pending +
+			counts.in_transit +
+			counts.received +
+			counts.processing +
+			counts.ready_for_pickup +
+			counts.in_delivery;
+
+		const slice = allOrders.slice(0, ORDERS_TABLE_LIMIT);
+
+		const orders = await Promise.all(
+			slice.map(async (order) => {
+				const client = await ctx.db.get(order.clientId);
+				const staff = await ctx.db.get(order.handledByStaffId);
+				return {
+					id: order._id,
+					orderNumber: order.orderNumber,
+					status: order.status,
+					clientName: client?.name ?? "Unknown client",
+					clientIsWalkIn: client?.isWalkIn ?? false,
+					staffName: staff?.name ?? "Unknown",
+					itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+					createdAt: order.createdAt,
+				};
+			}),
+		);
+
+		return {
+			counts,
+			activeTotal,
+			totalOrders: allOrders.length,
+			shown: orders.length,
+			orders,
+		};
+	},
+});
+
+export const createCounterOrder = mutation({
+	args: {
+		clientId: v.id("clients"),
+		handledByStaffId: v.optional(v.id("staff")),
+		items: v.array(orderItem),
+		requiresLogistics: v.boolean(),
+		ironing: v.boolean(),
+		rackId: v.optional(v.id("racks")),
+		instructions: v.optional(v.string()),
+		ironingFee: v.optional(v.number()),
+		orderFee: v.optional(v.number()),
+		weight: v.optional(v.number()),
+	},
+	handler: async (ctx, args) => {
+		const { user, role } = await requireRole(ctx, ["admin", "staff"]);
+
+		const client = await ctx.db.get(args.clientId);
+		if (!client) throw new Error("Client not found");
+
+		if (args.items.length === 0) {
+			throw new Error("Add at least one line item");
+		}
+
+		for (const item of args.items) {
+			const name = item.name.trim();
+			if (!name) throw new Error("Each item needs a name");
+			if (!Number.isFinite(item.quantity) || item.quantity < 1) {
+				throw new Error("Item quantity must be at least 1");
+			}
+		}
+
+		const handledByStaffId = await resolveOrderHandlerStaffId(
+			ctx,
+			user,
+			role,
+			args.handledByStaffId,
+		);
+
+		if (args.rackId) {
+			await assertRackAcceptsOrder(ctx, args.rackId);
+		}
+
+		const now = Date.now();
+		const orderNumber = await allocateOrderNumber(ctx);
+
+		const items = args.items.map((item) => ({
+			name: item.name.trim(),
+			quantity: Math.floor(item.quantity),
+			unitPrice: item.unitPrice,
+			notes: item.notes?.trim() || undefined,
+		}));
+
+		const orderId = await ctx.db.insert("orders", {
+			clientId: args.clientId,
+			handledByStaffId,
+			orderNumber,
+			rackId: args.rackId,
+			status: "pending",
+			items,
+			requiresLogistics: args.requiresLogistics,
+			ironing: args.ironing,
+			instructions: args.instructions?.trim() || undefined,
+			ironingFee: args.ironingFee,
+			orderFee: args.orderFee,
+			weight: args.weight,
+			createdAt: now,
+			updatedAt: now,
+		});
+
+		if (args.rackId) {
+			await syncRackStatusAfterOrderChange(ctx, args.rackId);
+		}
+
+		return {
+			orderId,
+			orderNumber,
+			clientId: args.clientId,
+			clientName: client.name,
+			status: "pending" as const,
+		};
+	},
+});

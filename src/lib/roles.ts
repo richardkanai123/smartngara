@@ -34,7 +34,7 @@ export const worker = accessControl.newRole({
     users: ["read"],
     orders: ["read", "update", "create"],
     deliveries: ["read", "update", "create"],
-    clients: ["read"],
+    clients: ["read", "create", "update"],
     courriers: ["read", "create"],
     notifications: ["create", "read", "update", "delete"],
     invoices: ["create", "read", "update"],

@@ -4,6 +4,7 @@ import { api } from "@convex/_generated/api"
 import type { Id } from "@convex/_generated/dataModel"
 import { useMutation } from "convex/react"
 import { formatDistanceToNowStrict } from "date-fns"
+import Link from "next/link"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -159,7 +160,18 @@ export function MachineManageSheet({
 								<dl className="divide-y divide-border border-y border-border text-xs">
 									<div className="flex justify-between gap-4 py-3">
 										<dt className="text-muted-foreground">Current order</dt>
-										<dd className="font-medium tabular-nums">{machine.currentOrderNumber ?? "None"}</dd>
+										<dd className="font-medium tabular-nums">
+											{machine.currentOrderId && machine.currentOrderNumber ? (
+												<Link
+													href={`/admin/orders/${machine.currentOrderId}`}
+													className="text-primary underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+												>
+													{machine.currentOrderNumber}
+												</Link>
+											) : (
+												"None"
+											)}
+										</dd>
 									</div>
 									<div className="flex justify-between gap-4 py-3">
 										<dt className="text-muted-foreground">Max load</dt>

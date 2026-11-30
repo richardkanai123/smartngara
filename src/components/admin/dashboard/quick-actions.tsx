@@ -9,7 +9,7 @@ import { ADMIN_INVITE_PATH } from "@/components/admin/shell/admin-nav"
 import { panelClass } from "./panel"
 
 const ACTIONS: { href: string; label: string; icon: Icon; primary?: boolean }[] = [
-	{ href: "/admin/orders", label: "New order", icon: Plus, primary: true },
+	{ href: "/admin/orders/new", label: "New order", icon: Plus, primary: true },
 	{ href: "/admin/machines", label: "Check machines", icon: WashingMachine },
 	{ href: ADMIN_INVITE_PATH, label: "Invite users", icon: UserPlus },
 ]

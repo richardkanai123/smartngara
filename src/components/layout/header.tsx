@@ -1,13 +1,12 @@
 'use client'
 import Image from 'next/image'
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { ModeToggle } from '../theme-toggle'
 import LogoutBtn from '../auth/logout-btn'
 import { usePathname } from 'next/navigation'
 
-const Header = () => {
-
-    // get current path
+function HeaderInner() {
     const pathname = usePathname()
 
     if (pathname?.startsWith('/admin')) {
@@ -31,5 +30,11 @@ const Header = () => {
 
     )
 }
+
+const Header = () => (
+    <Suspense fallback={null}>
+        <HeaderInner />
+    </Suspense>
+)
 
 export default Header

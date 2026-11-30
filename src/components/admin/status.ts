@@ -55,6 +55,12 @@ export const RACK_SIZE_LABEL: Record<RackSize, string> = {
 	large: "Large",
 }
 
+export const RACK_SIZE_COMPACT: Record<RackSize, string> = {
+	small: "S-small",
+	medium: "M-medium",
+	large: "L-large",
+}
+
 export const STAFF_STATUS: Record<StaffStatus, { label: string; tone: StatusTone }> = {
 	"on-duty": { label: "On duty", tone: "working" },
 	"off-duty": { label: "Off duty", tone: "off" },
@@ -96,4 +102,14 @@ export const ORDER_STATUS_LABEL: Record<string, string> = {
 	"on-delivery": "Out for delivery",
 	delivered: "Delivered",
 	cancelled: "Cancelled",
+}
+
+export const ORDER_STATUS_CLASS: Record<string, string> = {
+	pending: "text-status-idle",
+	processing: "text-primary",
+	"ready-for-pickup": "text-status-working",
+	"in-transit": "text-primary",
+	"on-delivery": "text-primary",
+	delivered: "text-status-working",
+	cancelled: "text-status-down",
 }
