@@ -13,11 +13,11 @@ import Link from "next/link"
 
 import { cn } from "@/lib/utils"
 
-import { ORDER_STATUS_LABEL } from "../status"
+import { ORDER_STATUS_LABEL, type OrderStatus } from "../status"
 import { Panel, PanelEmpty } from "./panel"
 import type { ActivityRow } from "./types"
 
-const STATUS_ICON: Record<string, { icon: Icon; className: string }> = {
+const STATUS_ICON: Record<OrderStatus, { icon: Icon; className: string }> = {
 	pending: { icon: Receipt, className: "text-primary" },
 	processing: { icon: Spinner, className: "text-primary" },
 	"ready-for-pickup": { icon: Package, className: "text-status-working" },
@@ -37,7 +37,7 @@ export function ActivityFeed({ items }: { items: ActivityRow[] }) {
 			) : (
 				<ol className="flex flex-col pb-2">
 					{items.map((item) => {
-						const { icon: StatusIcon, className } = STATUS_ICON[item.status] ?? STATUS_ICON.pending
+						const { icon: StatusIcon, className } = STATUS_ICON[item.status]
 						return (
 							<li key={item.id} className="border-t border-border first:border-t-0">
 								<Link
@@ -51,7 +51,7 @@ export function ActivityFeed({ items }: { items: ActivityRow[] }) {
 									<div className="min-w-0 flex-1">
 										<p className="truncate text-xs font-medium">Order {item.orderNumber}</p>
 										<p className="truncate text-[11px] text-muted-foreground">
-											{ORDER_STATUS_LABEL[item.status] ?? item.status}
+											{ORDER_STATUS_LABEL[item.status]}
 										</p>
 									</div>
 									<time

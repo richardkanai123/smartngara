@@ -15,7 +15,12 @@ import { format } from "date-fns"
 import { useRouter } from "next/navigation"
 import { useMemo, useState } from "react"
 
-import { ORDER_STATUS_CLASS, ORDER_STATUS_LABEL } from "@/components/admin/status"
+import {
+	ORDER_PIPELINE_RANK,
+	ORDER_STATUS_CLASS,
+	ORDER_STATUS_LABEL,
+	type OrderStatus,
+} from "@/components/admin/status"
 import { Panel, PanelEmpty } from "@/components/admin/dashboard/panel"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -40,21 +45,9 @@ export type OrdersTableRow = {
 	createdAt: number
 }
 
-const ORDER_PIPELINE_RANK: Record<string, number> = {
-	pending: 0,
-	in_transit: 1,
-	received: 2,
-	processing: 3,
-	ready_for_pickup: 4,
-	in_delivery: 5,
-	delivered: 6,
-	cancelled: 7,
-}
-
-function statusSortValue(status: string) {
-	const rank = ORDER_PIPELINE_RANK[status] ?? 50
-	const label = ORDER_STATUS_LABEL[status] ?? status
-	return `${rank.toString().padStart(2, "0")}-${label}`
+function statusSortValue(status: OrderStatus) {
+	const rank = ORDER_PIPELINE_RANK[status]
+	return `${rank.toString().padStart(2, "0")}-${ORDER_STATUS_LABEL[status]}`
 }
 
 function OrdersTableColumnHeader<TData, TValue>({
@@ -161,12 +154,9 @@ export function OrdersTable({ orders, shown, totalOrders }: OrdersTableProps) {
 				cell: ({ row }) => (
 					<Badge
 						variant="secondary"
-						className={cn(
-							"font-medium",
-							ORDER_STATUS_CLASS[row.original.status] ?? "text-foreground",
-						)}
+						className={cn("font-medium", ORDER_STATUS_CLASS[row.original.status])}
 					>
-						{ORDER_STATUS_LABEL[row.original.status] ?? row.original.status}
+						{ORDER_STATUS_LABEL[row.original.status]}
 					</Badge>
 				),
 			},

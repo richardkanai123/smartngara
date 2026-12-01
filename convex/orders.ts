@@ -14,6 +14,7 @@ export const orders = defineTable({
 	orderNumber: v.string(),
 	rackId: v.optional(v.id("racks")),
 	machineId: v.optional(v.id("machines")),
+	processedMachineIds: v.optional(v.array(v.id("machines"))),
 	status: v.union(
 		v.literal("pending"),
 		v.literal("processing"),

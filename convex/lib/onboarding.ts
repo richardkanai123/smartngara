@@ -109,26 +109,30 @@ export const getOnboardingStatus = query({
 			username: getUsernameFromUser(user as Record<string, unknown>),
 			profile: profile
 				? {
-						name: profile.name,
-						phone: profile.phone,
-						email: "email" in profile ? profile.email : undefined,
-						pickupPoint:
-							role === "client" && "pickupPoint" in profile
-								? profile.pickupPoint
-								: undefined,
-						vehicle:
-							role === "courier" && "vehicle" in profile
-								? profile.vehicle
-								: undefined,
-						vehicleReg:
-							role === "courier" && "vehicleReg" in profile
-								? profile.vehicleReg
-								: undefined,
-						idNumber:
-							role === "staff" && "idNumber" in profile
-								? profile.idNumber
-								: undefined,
-					}
+					name: profile.name,
+					phone: profile.phone,
+					email: "email" in profile ? profile.email : undefined,
+					pickupPoint:
+						role === "client" && "pickupPoint" in profile
+							? profile.pickupPoint
+							: undefined,
+					deliveryAddress:
+						role === "client" && "deliveryAddress" in profile
+							? profile.deliveryAddress
+							: undefined,
+					vehicle:
+						role === "courier" && "vehicle" in profile
+							? profile.vehicle
+							: undefined,
+					vehicleReg:
+						role === "courier" && "vehicleReg" in profile
+							? profile.vehicleReg
+							: undefined,
+					idNumber:
+						role === "staff" && "idNumber" in profile
+							? profile.idNumber
+							: undefined,
+				}
 				: null,
 		};
 	},
@@ -140,6 +144,7 @@ export const completeOnboarding = mutation({
 		name: v.optional(v.string()),
 		phone: v.optional(v.string()),
 		pickupPoint: v.optional(v.string()),
+		deliveryAddress: v.optional(v.string()),
 		vehicle: v.optional(vehicleValidator),
 		vehicleReg: v.optional(v.string()),
 		idNumber: v.optional(v.string()),
@@ -191,10 +196,13 @@ export const completeOnboarding = mutation({
 					throw new Error("Client profile not found");
 				}
 
+				const deliveryAddress = args.deliveryAddress?.trim() || undefined;
+
 				await ctx.db.patch(profile._id, {
 					name,
 					phone,
 					pickupPoint,
+					deliveryAddress,
 					onboardingCompletedAt: now,
 					updatedAt: now,
 				});

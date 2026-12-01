@@ -41,8 +41,12 @@ export function OrdersOverview({ data, className }: { data: OpsOverview; classNa
 	const stages = [
 		{ name: "Received", value: orderCounts.pending, color: shade(100) },
 		{ name: "Processing", value: orderCounts.processing, color: shade(72) },
-		{ name: "Ready", value: orderCounts.readyForPickup, color: shade(48) },
-		{ name: "Delivery", value: orderCounts.inTransit + orderCounts.onDelivery, color: shade(26) },
+		{ name: "Ready", value: orderCounts["ready-for-pickup"], color: shade(48) },
+		{
+			name: "Delivery",
+			value: orderCounts["in-transit"] + orderCounts["on-delivery"],
+			color: shade(26),
+		},
 	]
 	const total = stages.reduce((sum, s) => sum + s.value, 0)
 	const trend = lastSevenDays(data.orderCreatedTimes, data.generatedAt)

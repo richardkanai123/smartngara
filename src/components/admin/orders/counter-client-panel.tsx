@@ -26,11 +26,19 @@ type WalkInDraft = {
 	name: string
 	phone: string
 	email: string
+	pickupPoint: string
+	deliveryAddress: string
 }
 
 type WalkInErrors = Partial<Record<keyof WalkInDraft, string>>
 
-const EMPTY_WALK_IN: WalkInDraft = { name: "", phone: "", email: "" }
+const EMPTY_WALK_IN: WalkInDraft = {
+	name: "",
+	phone: "",
+	email: "",
+	pickupPoint: "",
+	deliveryAddress: "",
+}
 
 function validateWalkIn(draft: WalkInDraft): WalkInErrors {
 	const errors: WalkInErrors = {}
@@ -51,6 +59,8 @@ export function CounterClientPanel({ selected, onSelect, onClear }: CounterClien
 	const nameId = useId()
 	const phoneId = useId()
 	const emailId = useId()
+	const pickupId = useId()
+	const deliveryAddressId = useId()
 
 	const [search, setSearch] = useState("")
 	const [debouncedSearch, setDebouncedSearch] = useState("")
@@ -121,6 +131,8 @@ export function CounterClientPanel({ selected, onSelect, onClear }: CounterClien
 				name: walkInDraft.name.trim(),
 				phone: walkInDraft.phone.trim() || undefined,
 				email: walkInDraft.email.trim() || undefined,
+				pickupPoint: walkInDraft.pickupPoint.trim() || undefined,
+				deliveryAddress: walkInDraft.deliveryAddress.trim() || undefined,
 			})
 			pickClient(result.client)
 			toast.success(result.created ? "Walk-in client registered" : "Client updated")
@@ -275,6 +287,36 @@ export function CounterClientPanel({ selected, onSelect, onClear }: CounterClien
 											disabled={isSavingWalkIn}
 											onChange={(event) => updateWalkInField("email", event.target.value)}
 										/>
+									</Field>
+									<Field>
+										<FieldLabel htmlFor={pickupId}>Pickup address</FieldLabel>
+										<Input
+											id={pickupId}
+											value={walkInDraft.pickupPoint}
+											autoComplete="street-address"
+											placeholder="Estate, street, or landmark"
+											disabled={isSavingWalkIn}
+											onChange={(event) =>
+												updateWalkInField("pickupPoint", event.target.value)
+											}
+										/>
+										<FieldDescription>
+											Used when logistics orders collect from this customer.
+										</FieldDescription>
+									</Field>
+									<Field>
+										<FieldLabel htmlFor={deliveryAddressId}>Return delivery address</FieldLabel>
+										<Input
+											id={deliveryAddressId}
+											value={walkInDraft.deliveryAddress}
+											autoComplete="shipping street-address"
+											placeholder="Same as pickup if left blank"
+											disabled={isSavingWalkIn}
+											onChange={(event) =>
+												updateWalkInField("deliveryAddress", event.target.value)
+											}
+										/>
+										<FieldDescription>Optional drop-off after processing.</FieldDescription>
 									</Field>
 								</FieldGroup>
 								<Button

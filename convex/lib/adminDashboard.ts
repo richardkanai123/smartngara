@@ -1,5 +1,6 @@
 import { query } from "../_generated/server";
 import { getAuthUserOrNull, getRoleForUserId } from "./authHelpers";
+import { tallyOrderStatuses } from "./orderStatus";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TREND_WINDOW_MS = 8 * DAY_MS;
@@ -34,41 +35,7 @@ export const getOpsOverview = query({
 				updatedAt: o.updatedAt,
 			}));
 
-		const orderCounts = {
-			pending: 0,
-			processing: 0,
-			readyForPickup: 0,
-			inTransit: 0,
-			onDelivery: 0,
-			delivered: 0,
-			cancelled: 0,
-		};
-
-		for (const o of orders) {
-			switch (o.status) {
-				case "pending":
-					orderCounts.pending += 1;
-					break;
-				case "processing":
-					orderCounts.processing += 1;
-					break;
-				case "ready-for-pickup":
-					orderCounts.readyForPickup += 1;
-					break;
-				case "in-transit":
-					orderCounts.inTransit += 1;
-					break;
-				case "on-delivery":
-					orderCounts.onDelivery += 1;
-					break;
-				case "delivered":
-					orderCounts.delivered += 1;
-					break;
-				case "cancelled":
-					orderCounts.cancelled += 1;
-					break;
-			}
-		}
+		const orderCounts = tallyOrderStatuses(orders);
 
 		const machineRows = await Promise.all(
 			machines.map(async (m) => {

@@ -1,6 +1,14 @@
 import { mutation, query } from "../_generated/server";
+import type { Id } from "../_generated/dataModel";
 import { requireRole } from "./authHelpers";
+import { releaseOrderFromMachine } from "./machineOrder";
 import { v } from "convex/values";
+
+function appendUnique<T>(list: readonly T[] | undefined, value: T): T[] {
+    const base = list ? [...list] : [];
+    if (base.includes(value)) return base;
+    return [...base, value];
+}
 
 export const listMachinesForAdmin = query({
     args: {},
@@ -20,6 +28,7 @@ export const listMachinesForAdmin = query({
                     maxWeight: m.maxWeight,
                     currentOrderId: m.currentOrderId ?? null,
                     currentOrderNumber: currentOrder?.orderNumber ?? null,
+                    handledOrderCount: m.handledOrders?.length ?? 0,
                     updatedAt: m._creationTime,
                 };
             }),
@@ -184,10 +193,12 @@ export const assignOrderToMachine = mutation({
         await ctx.db.patch(args.machineId, {
             currentOrderId: args.orderId,
             status: "working",
+            handledOrders: appendUnique(machine.handledOrders, args.orderId),
         });
         await ctx.db.patch(args.orderId, {
             machineId: args.machineId,
             status: order.status === "pending" ? "processing" : order.status,
+            updatedAt: Date.now(),
         });
 
         return { machineId: args.machineId, orderId: args.orderId };
@@ -207,18 +218,25 @@ export const unassignOrderFromMachine = mutation({
             throw new Error("Machine has no assigned order");
         }
 
-        const order = await ctx.db.get(machine.currentOrderId);
-
-        if (order?.machineId === args.machineId) {
-            await ctx.db.patch(machine.currentOrderId, {
-                machineId: undefined,
+        const orderId = machine.currentOrderId;
+        const order = await ctx.db.get(orderId);
+        if (!order) {
+            await ctx.db.patch(args.machineId, {
+                currentOrderId: undefined,
+                status: "idle",
             });
+            return args.machineId;
         }
 
-        await ctx.db.patch(args.machineId, {
-            currentOrderId: undefined,
-            status: "idle",
-        });
+        if (order.machineId !== args.machineId) {
+            await ctx.db.patch(args.machineId, {
+                currentOrderId: undefined,
+                status: "idle",
+            });
+            return args.machineId;
+        }
+
+        await releaseOrderFromMachine(ctx, order);
 
         return args.machineId;
     },

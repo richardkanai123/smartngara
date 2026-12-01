@@ -1,3 +1,5 @@
+import type { Doc } from "@convex/_generated/dataModel"
+
 export type StatusTone = "working" | "idle" | "down" | "route" | "off"
 
 export type MachineStatus = "idle" | "working" | "unavailable"
@@ -94,7 +96,9 @@ export const INVITE_STATUS: Record<
 	expired: { label: "Expired", tone: "off" },
 }
 
-export const ORDER_STATUS_LABEL: Record<string, string> = {
+export type OrderStatus = Doc<"orders">["status"]
+
+export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
 	pending: "Received",
 	processing: "Processing",
 	"ready-for-pickup": "Ready for pickup",
@@ -104,7 +108,7 @@ export const ORDER_STATUS_LABEL: Record<string, string> = {
 	cancelled: "Cancelled",
 }
 
-export const ORDER_STATUS_CLASS: Record<string, string> = {
+export const ORDER_STATUS_CLASS: Record<OrderStatus, string> = {
 	pending: "text-status-idle",
 	processing: "text-primary",
 	"ready-for-pickup": "text-status-working",
@@ -112,4 +116,14 @@ export const ORDER_STATUS_CLASS: Record<string, string> = {
 	"on-delivery": "text-primary",
 	delivered: "text-status-working",
 	cancelled: "text-status-down",
+}
+
+export const ORDER_PIPELINE_RANK: Record<OrderStatus, number> = {
+	pending: 0,
+	"in-transit": 1,
+	processing: 2,
+	"ready-for-pickup": 3,
+	"on-delivery": 4,
+	delivered: 5,
+	cancelled: 6,
 }

@@ -1,0 +1,255 @@
+"use client"
+
+import { api } from "@convex/_generated/api"
+import type { Id } from "@convex/_generated/dataModel"
+import { useMutation, useQuery } from "convex/react"
+import { useMemo, useRef, useState } from "react"
+import { toast } from "sonner"
+
+import {
+	needsPickupLeg,
+	needsReturnDelivery,
+	resolveOrderNextAction,
+	type OrderNextAction,
+} from "./order-assignment-helpers"
+import type { OrderDetailForAdmin } from "./types"
+
+export type OrderAssignmentPending =
+	| "machine-assign"
+	| "machine-unassign"
+	| "rack-assign"
+	| "pickup"
+	| "delivery"
+	| "clear-pickup"
+	| "clear-delivery"
+	| "arrived"
+	| "ready"
+	| "complete"
+	| null
+
+export function useOrderDetailAssignments(order: OrderDetailForAdmin) {
+	const assignMachine = useMutation(api.lib.machines.assignOrderToMachine)
+	const unassignMachine = useMutation(api.lib.machines.unassignOrderFromMachine)
+	const assignOrderToRack = useMutation(api.lib.orders.assignOrderToRack)
+	const clearOrderRack = useMutation(api.lib.orders.clearOrderRack)
+	const assignCourier = useMutation(api.lib.deliveries.assignCourierToOrder)
+	const clearCourier = useMutation(api.lib.deliveries.clearCourierFromOrder)
+	const markPickupArrived = useMutation(api.lib.deliveries.markPickupArrivedAtShop)
+	const markReady = useMutation(api.lib.deliveries.markOrderReadyForPickup)
+	const markComplete = useMutation(api.lib.deliveries.markDeliveryComplete)
+
+	const idleMachines = useQuery(api.lib.machines.listIdleMachines)
+	const availableRacks = useQuery(api.lib.racks.listAvailableRacks, {})
+	const couriers = useQuery(api.lib.deliveries.listCouriersForDispatch)
+
+	const [machinePick, setMachinePick] = useState<Id<"machines"> | undefined>()
+	const [rackPick, setRackPick] = useState<Id<"racks"> | undefined>()
+	const [pickupCourierPick, setPickupCourierPick] = useState<Id<"couriers"> | undefined>()
+	const [deliveryCourierPick, setDeliveryCourierPick] = useState<Id<"couriers"> | undefined>()
+	const [pending, setPending] = useState<OrderAssignmentPending>(null)
+	const lockRef = useRef(false)
+
+	const closed = order.status === "cancelled" || order.status === "delivered"
+	const nextAction = resolveOrderNextAction(order)
+	const canAssignMachine = !closed && !order.machine
+	const canChangeRack = !closed && !order.machine
+	const deliveryKind = order.delivery?.kind
+	const showDeliveryCourier =
+		order.requiresLogistics &&
+		deliveryKind !== undefined &&
+		needsReturnDelivery(deliveryKind)
+	const canAssignDeliveryCourier =
+		showDeliveryCourier && order.status === "ready-for-pickup"
+	const showPickupReassign =
+		order.requiresLogistics &&
+		deliveryKind !== undefined &&
+		needsPickupLeg(deliveryKind) &&
+		!order.delivery?.pickupCourier
+
+	const selectedMachine = useMemo(
+		() => (machinePick ? idleMachines?.find((m) => m._id === machinePick) : undefined),
+		[machinePick, idleMachines],
+	)
+
+	const selectedPickupCourier = useMemo(
+		() => (pickupCourierPick ? couriers?.find((c) => c.id === pickupCourierPick) : undefined),
+		[pickupCourierPick, couriers],
+	)
+
+	const selectedDeliveryCourier = useMemo(
+		() => (deliveryCourierPick ? couriers?.find((c) => c.id === deliveryCourierPick) : undefined),
+		[deliveryCourierPick, couriers],
+	)
+
+	const selectedRack = useMemo(() => {
+		const id = rackPick ?? order.rack?.id
+		if (!id) return undefined
+		return availableRacks?.find((r) => r.id === id)
+	}, [rackPick, order.rack?.id, availableRacks])
+
+	async function runAction<T>(kind: NonNullable<OrderAssignmentPending>, work: () => Promise<T>) {
+		if (lockRef.current) return
+		lockRef.current = true
+		setPending(kind)
+		try {
+			await work()
+			toast.success("Updated")
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : "Update failed")
+		} finally {
+			lockRef.current = false
+			setPending(null)
+		}
+	}
+
+	async function runNextAction() {
+		if (!nextAction) return
+		switch (nextAction.kind) {
+			case "arrived":
+				await runAction("arrived", () => markPickupArrived({ orderId: order.id }))
+				break
+			case "unassign-machine":
+				if (!order.machine) return
+				await runAction("machine-unassign", () =>
+					unassignMachine({ machineId: order.machine!.id }),
+				)
+				break
+			case "ready":
+				await runAction("ready", async () => {
+					const result = await markReady({ orderId: order.id })
+					if (result.needsDeliveryDispatch) {
+						toast.message("Assign a delivery courier in the next step.")
+					}
+					return result
+				})
+				break
+			case "assign-delivery":
+				if (!deliveryCourierPick) {
+					toast.error("Choose a delivery courier")
+					return
+				}
+				await runAction("delivery", () =>
+					assignCourier({
+						orderId: order.id,
+						leg: "delivery",
+						courierId: deliveryCourierPick,
+					}),
+				)
+				setDeliveryCourierPick(undefined)
+				break
+			case "complete":
+				await runAction("complete", () => markComplete({ orderId: order.id }))
+				break
+		}
+	}
+
+	function isNextActionSpinner(next: OrderNextAction) {
+		return pending === next.kind || (next.kind === "unassign-machine" && pending === "machine-unassign")
+	}
+
+	function onUnassignMachine() {
+		if (!order.machine) return
+		return runAction("machine-unassign", () =>
+			unassignMachine({ machineId: order.machine!.id }),
+		)
+	}
+
+	function onAssignMachine() {
+		if (!machinePick) return
+		return runAction("machine-assign", () =>
+			assignMachine({
+				machineId: machinePick,
+				orderId: order.id,
+			}),
+		)
+	}
+
+	function onAssignPickupCourier() {
+		if (!pickupCourierPick) return
+		return runAction("pickup", () =>
+			assignCourier({
+				orderId: order.id,
+				leg: "pickup",
+				courierId: pickupCourierPick,
+			}),
+		)
+	}
+
+	function onAssignDeliveryCourierManual() {
+		if (!deliveryCourierPick) return
+		return runAction("delivery", () =>
+			assignCourier({
+				orderId: order.id,
+				leg: "delivery",
+				courierId: deliveryCourierPick,
+			}),
+		)
+	}
+
+	function onClearPickupCourier() {
+		return runAction("clear-pickup", () =>
+			clearCourier({ orderId: order.id, leg: "pickup" }),
+		)
+	}
+
+	function onClearDeliveryCourier() {
+		return runAction("clear-delivery", () =>
+			clearCourier({ orderId: order.id, leg: "delivery" }),
+		)
+	}
+
+	function onChangeRack() {
+		if (!rackPick) {
+			toast.error("Choose a staging rack")
+			return
+		}
+		return runAction("rack-assign", () =>
+			assignOrderToRack({ orderId: order.id, rackId: rackPick }),
+		)
+	}
+
+	function onClearRack() {
+		return runAction("rack-assign", () => clearOrderRack({ orderId: order.id }))
+	}
+
+	return {
+		order,
+		closed,
+		nextAction,
+		pending,
+		canAssignMachine,
+		canChangeRack,
+		deliveryKind,
+		showDeliveryCourier,
+		canAssignDeliveryCourier,
+		showPickupReassign,
+		idleMachines,
+		availableRacks,
+		couriers,
+		machinePick,
+		setMachinePick,
+		rackPick,
+		setRackPick,
+		pickupCourierPick,
+		setPickupCourierPick,
+		deliveryCourierPick,
+		setDeliveryCourierPick,
+		selectedMachine,
+		selectedPickupCourier,
+		selectedDeliveryCourier,
+		selectedRack,
+		runAction,
+		runNextAction,
+		isNextActionSpinner,
+		onUnassignMachine,
+		onAssignMachine,
+		onAssignPickupCourier,
+		onAssignDeliveryCourierManual,
+		onClearPickupCourier,
+		onClearDeliveryCourier,
+		onChangeRack,
+		onClearRack,
+	}
+}
+
+export type OrderDetailAssignmentsViewModel = ReturnType<typeof useOrderDetailAssignments>

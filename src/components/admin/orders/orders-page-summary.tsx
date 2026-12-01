@@ -3,19 +3,15 @@
 import { Package, CheckCircle, Path, Spinner } from "@phosphor-icons/react"
 import { memo, type ReactNode } from "react"
 
+import type { api } from "@convex/_generated/api"
+import type { FunctionReturnType } from "convex/server"
+
 import { panelClass } from "@/components/admin/dashboard/panel"
 import { cn } from "@/lib/utils"
 
-type OrderCounts = {
-	pending: number
-	in_transit: number
-	received: number
-	processing: number
-	ready_for_pickup: number
-	in_delivery: number
-	delivered: number
-	cancelled: number
-}
+type OrderCounts = FunctionReturnType<
+	typeof api.lib.orders.getOrdersOverviewForAdmin
+>["counts"]
 
 type OrdersPageSummaryProps = {
 	activeTotal: number
@@ -55,8 +51,8 @@ export const OrdersPageSummary = memo(function OrdersPageSummary({
 	totalOrders,
 	counts,
 }: OrdersPageSummaryProps) {
-	const inProcess = counts.pending + counts.received + counts.processing
-	const outForDelivery = counts.in_transit + counts.in_delivery
+	const inProcess = counts.pending + counts.processing
+	const outForDelivery = counts["in-transit"] + counts["on-delivery"]
 
 	return (
 		<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -75,7 +71,7 @@ export const OrdersPageSummary = memo(function OrdersPageSummary({
 			<StatTile
 				icon={<CheckCircle aria-hidden />}
 				label="Ready for pickup"
-				value={counts.ready_for_pickup}
+				value={counts["ready-for-pickup"]}
 				hint="Counter handoff"
 			/>
 			<StatTile

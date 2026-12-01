@@ -7,6 +7,7 @@ export const clients = defineTable({
     phone: v.optional(v.string()),
     email: v.optional(v.string()),
     pickupPoint: v.optional(v.string()),
+    deliveryAddress: v.optional(v.string()),
     isWalkIn: v.boolean(),
     onboardingCompletedAt: v.optional(v.number()),
     createdAt: v.number(),

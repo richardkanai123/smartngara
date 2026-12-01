@@ -51,6 +51,8 @@ export async function findOrCreateWalkInClient(
 		name: string;
 		phone?: string;
 		email?: string;
+		pickupPoint?: string;
+		deliveryAddress?: string;
 	},
 ): Promise<FindOrCreateWalkInResult> {
 	const name = args.name.trim();
@@ -68,6 +70,9 @@ export async function findOrCreateWalkInClient(
 		throw new Error("Email cannot be empty");
 	}
 
+	const pickupPoint = args.pickupPoint?.trim() || undefined;
+	const deliveryAddress = args.deliveryAddress?.trim() || undefined;
+
 	const now = Date.now();
 
 	if (phone) {
@@ -80,6 +85,8 @@ export async function findOrCreateWalkInClient(
 				name,
 				phone,
 				email: email ?? existing.email,
+				...(pickupPoint !== undefined ? { pickupPoint } : {}),
+				...(deliveryAddress !== undefined ? { deliveryAddress } : {}),
 				updatedAt: now,
 			});
 			const client = await ctx.db.get(existing._id);
@@ -98,6 +105,8 @@ export async function findOrCreateWalkInClient(
 				name,
 				phone: phone ?? existing.phone,
 				email,
+				...(pickupPoint !== undefined ? { pickupPoint } : {}),
+				...(deliveryAddress !== undefined ? { deliveryAddress } : {}),
 				updatedAt: now,
 			});
 			const client = await ctx.db.get(existing._id);
@@ -110,6 +119,8 @@ export async function findOrCreateWalkInClient(
 		name,
 		phone,
 		email,
+		pickupPoint,
+		deliveryAddress,
 		isWalkIn: true,
 		createdAt: now,
 		updatedAt: now,

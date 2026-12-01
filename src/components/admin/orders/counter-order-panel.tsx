@@ -11,11 +11,13 @@ import { Panel } from "@/components/admin/dashboard/panel"
 import { Button } from "@/components/ui/button"
 import {
 	Field,
+	FieldContent,
 	FieldDescription,
 	FieldError,
 	FieldGroup,
 	FieldLabel,
 } from "@/components/ui/field"
+import { Separator } from "@/components/ui/separator"
 import { Input } from "@/components/ui/input"
 import {
 	InputGroup,
@@ -42,10 +44,20 @@ type OrderLine = {
 	quantity: string
 }
 
+type LogisticsKind = "pickup-only" | "delivery-only" | "round-trip"
+
 type OrderDraftErrors = {
 	items?: string
 	handler?: string
+	logistics?: string
+	pickupCourier?: string
 	lines?: Record<string, string | undefined>
+}
+
+const LOGISTICS_KIND_LABEL: Record<LogisticsKind, string> = {
+	"pickup-only": "Pickup only",
+	"round-trip": "Round trip",
+	"delivery-only": "Delivery only",
 }
 
 function newLine(): OrderLine {
@@ -73,6 +85,13 @@ export function CounterOrderPanel({ client, session, onOrderCreated }: CounterOr
 
 	const [lines, setLines] = useState<OrderLine[]>([newLine()])
 	const [requiresLogistics, setRequiresLogistics] = useState(false)
+	const [logisticsKind, setLogisticsKind] = useState<LogisticsKind>("round-trip")
+	const [pickupCourierId, setPickupCourierId] = useState<Id<"couriers"> | undefined>()
+	const [deliveryAddressOverride, setDeliveryAddressOverride] = useState("")
+	const couriers = useQuery(
+		api.lib.deliveries.listCouriersForDispatch,
+		requiresLogistics ? {} : "skip",
+	)
 	const [ironing, setIroning] = useState(false)
 	const [instructions, setInstructions] = useState("")
 	const [weight, setWeight] = useState("")
@@ -121,9 +140,20 @@ export function CounterOrderPanel({ client, session, onOrderCreated }: CounterOr
 		setLines((current) => (current.length <= 1 ? current : current.filter((line) => line.key !== key)))
 	}
 
+	const needsPickupCourier =
+		requiresLogistics && (logisticsKind === "pickup-only" || logisticsKind === "round-trip")
+
+	const selectedPickupCourier = useMemo(
+		() => (pickupCourierId ? couriers?.find((c) => c.id === pickupCourierId) : undefined),
+		[pickupCourierId, couriers],
+	)
+
 	function resetDraft() {
 		setLines([newLine()])
 		setRequiresLogistics(false)
+		setLogisticsKind("round-trip")
+		setPickupCourierId(undefined)
+		setDeliveryAddressOverride("")
 		setIroning(false)
 		setInstructions("")
 		setWeight("")
@@ -163,6 +193,9 @@ export function CounterOrderPanel({ client, session, onOrderCreated }: CounterOr
 		if (isAdmin && !handlerIdValue) {
 			nextErrors.handler = "Pick on-duty staff."
 		}
+		if (requiresLogistics && needsPickupCourier && !pickupCourierId) {
+			nextErrors.pickupCourier = "Select a pickup courier."
+		}
 
 		if (Object.keys(nextErrors).length > 0) {
 			setErrors(nextErrors)
@@ -175,11 +208,16 @@ export function CounterOrderPanel({ client, session, onOrderCreated }: CounterOr
 			const weightValue = weight.trim()
 			const parsedWeight = weightValue.length > 0 ? Number(weightValue) : undefined
 
+			const deliveryAddress = deliveryAddressOverride.trim()
+
 			const result = await createOrder({
 				clientId: client.id,
 				handledByStaffId: isAdmin && handlerIdValue ? handlerIdValue : undefined,
 				items: parsedItems,
 				requiresLogistics,
+				logisticsKind: requiresLogistics ? logisticsKind : undefined,
+				pickupCourierId: needsPickupCourier ? pickupCourierId : undefined,
+				deliveryAddress: deliveryAddress.length > 0 ? deliveryAddress : undefined,
 				ironing,
 				rackId: rackId || undefined,
 				instructions: instructions.trim() || undefined,
@@ -264,25 +302,140 @@ export function CounterOrderPanel({ client, session, onOrderCreated }: CounterOr
 							<FieldError>{errors.items}</FieldError>
 						</div>
 
-						<div className="grid gap-3 sm:grid-cols-2">
-							<Field>
-								<div className="flex items-center justify-between gap-3">
-									<FieldLabel htmlFor="counter-logistics">Delivery pickup</FieldLabel>
+						<div className="space-y-3">
+							<p className="text-xs font-semibold text-foreground">Add-ons</p>
+							<div className="flex flex-col gap-2">
+								<Field
+									orientation="horizontal"
+									className="items-center justify-between gap-4 rounded-none border border-border bg-muted/20 px-3 py-2.5"
+								>
+									<FieldContent className="min-w-0 flex-1 gap-1">
+										<FieldLabel htmlFor="counter-logistics" className="text-xs font-medium">
+											Delivery pickup
+										</FieldLabel>
+										<FieldDescription className="text-[11px]">
+											Courier collection or drop-off for this order.
+										</FieldDescription>
+									</FieldContent>
 									<Switch
 										id="counter-logistics"
+										className="shrink-0"
 										checked={requiresLogistics}
-										onCheckedChange={setRequiresLogistics}
+										onCheckedChange={(checked) => {
+											setRequiresLogistics(checked)
+											if (!checked) {
+												setPickupCourierId(undefined)
+												setDeliveryAddressOverride("")
+												setLogisticsKind("round-trip")
+											}
+										}}
 									/>
-								</div>
-								<FieldDescription>Customer needs courier collection or drop-off.</FieldDescription>
-							</Field>
-							<Field>
-								<div className="flex items-center justify-between gap-3">
-									<FieldLabel htmlFor="counter-ironing">Ironing</FieldLabel>
-									<Switch id="counter-ironing" checked={ironing} onCheckedChange={setIroning} />
-								</div>
-							</Field>
+								</Field>
+								{requiresLogistics ? (
+									<div className="flex flex-col gap-3 border border-border bg-muted/20 p-3">
+										<Field>
+											<FieldLabel className="text-xs">Logistics type</FieldLabel>
+											<Select
+												value={logisticsKind}
+												onValueChange={(value) => {
+													const kind = value as LogisticsKind
+													setLogisticsKind(kind)
+													if (kind === "delivery-only") {
+														setPickupCourierId(undefined)
+													}
+												}}
+											>
+												<SelectTrigger className="h-10 w-full">
+													<SelectValue />
+												</SelectTrigger>
+												<SelectContent>
+													{(Object.keys(LOGISTICS_KIND_LABEL) as LogisticsKind[]).map((kind) => (
+														<SelectItem key={kind} value={kind}>
+															{LOGISTICS_KIND_LABEL[kind]}
+														</SelectItem>
+													))}
+												</SelectContent>
+											</Select>
+											<FieldDescription className="text-[11px]">
+												Round trip collects laundry and returns it when ready.
+											</FieldDescription>
+										</Field>
+										{needsPickupCourier ? (
+											<Field>
+												<FieldLabel className="text-xs">Pickup courier</FieldLabel>
+												<Select
+													value={pickupCourierId ?? null}
+													onValueChange={(value) =>
+														setPickupCourierId(value as Id<"couriers">)
+													}
+												>
+													<SelectTrigger className="h-10 w-full">
+														{pickupCourierId && selectedPickupCourier ? (
+															<span className="line-clamp-1 flex-1 text-left">
+																{selectedPickupCourier.name}
+															</span>
+														) : (
+															<SelectValue placeholder="Required at checkout" />
+														)}
+													</SelectTrigger>
+													<SelectContent>
+														{(couriers ?? []).length === 0 ? (
+															<p className="px-2 py-2 text-xs text-muted-foreground">
+																No couriers available
+															</p>
+														) : (
+															couriers?.map((courier) => (
+																<SelectItem key={courier.id} value={courier.id}>
+																	{courier.name} · {courier.vehicle}
+																</SelectItem>
+															))
+														)}
+													</SelectContent>
+												</Select>
+												<FieldError>{errors.pickupCourier}</FieldError>
+											</Field>
+										) : null}
+										{logisticsKind !== "pickup-only" ? (
+											<Field>
+												<FieldLabel className="text-xs">Return delivery address</FieldLabel>
+												<Input
+													value={deliveryAddressOverride}
+													onChange={(event) =>
+														setDeliveryAddressOverride(event.target.value)
+													}
+													placeholder="Defaults to client profile"
+													className="h-10"
+												/>
+												<FieldDescription className="text-[11px]">
+													Optional override for drop-off after processing.
+												</FieldDescription>
+											</Field>
+										) : null}
+									</div>
+								) : null}
+								<Field
+									orientation="horizontal"
+									className="items-center justify-between gap-4 rounded-none border border-border bg-muted/20 px-3 py-2.5"
+								>
+									<FieldContent className="min-w-0 flex-1 gap-1">
+										<FieldLabel htmlFor="counter-ironing" className="text-xs font-medium">
+											Ironing
+										</FieldLabel>
+										<FieldDescription className="text-[11px]">
+											Press and finish before customer handoff.
+										</FieldDescription>
+									</FieldContent>
+									<Switch
+										id="counter-ironing"
+										className="shrink-0"
+										checked={ironing}
+										onCheckedChange={setIroning}
+									/>
+								</Field>
+							</div>
 						</div>
+
+						<Separator />
 
 						{isAdmin ? (
 							<Field data-invalid={errors.handler ? true : undefined}>

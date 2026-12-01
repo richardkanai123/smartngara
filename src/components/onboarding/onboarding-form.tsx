@@ -76,6 +76,7 @@ function buildOnboardingSchema(role: OnboardingRole) {
 			name: z.string().min(1, "Name is required"),
 			phone: z.string().regex(PHONE_REGEX, "Invalid phone number"),
 			pickupPoint: z.string().optional(),
+			deliveryAddress: z.string().optional(),
 			idNumber: z.string().optional(),
 			vehicle: z
 				.enum(["motorcycle", "car", "bicycle", "other"])
@@ -138,6 +139,7 @@ export function OnboardingForm() {
 			name: "",
 			phone: "",
 			pickupPoint: "",
+			deliveryAddress: "",
 			idNumber: "",
 			vehicle: "motorcycle",
 			vehicleReg: "",
@@ -159,6 +161,7 @@ export function OnboardingForm() {
 			name: status.profile?.name ?? "",
 			phone: status.profile?.phone ?? "",
 			pickupPoint: status.profile?.pickupPoint ?? "",
+			deliveryAddress: status.profile?.deliveryAddress ?? "",
 			idNumber: status.profile?.idNumber ?? "",
 			vehicle: status.profile?.vehicle ?? "motorcycle",
 			vehicleReg: status.profile?.vehicleReg ?? "",
@@ -231,6 +234,8 @@ export function OnboardingForm() {
 				phone: data.phone.trim(),
 				pickupPoint:
 					role === "client" ? data.pickupPoint?.trim() : undefined,
+				deliveryAddress:
+					role === "client" ? data.deliveryAddress?.trim() || undefined : undefined,
 				idNumber: role === "staff" ? data.idNumber?.trim() : undefined,
 				vehicle: role === "courier" ? data.vehicle : undefined,
 				vehicleReg:
@@ -364,6 +369,33 @@ export function OnboardingForm() {
 											/>
 											<FieldDescription>
 												Where couriers should collect laundry.
+											</FieldDescription>
+											{fieldState.invalid && (
+												<FieldError errors={[fieldState.error]} />
+											)}
+										</Field>
+									)}
+								/>
+							)}
+
+							{role === "client" && (
+								<Controller
+									name="deliveryAddress"
+									control={form.control}
+									render={({ field, fieldState }) => (
+										<Field data-invalid={fieldState.invalid}>
+											<FieldLabel htmlFor="onboarding-delivery">
+												Return delivery address
+											</FieldLabel>
+											<Input
+												{...field}
+												id="onboarding-delivery"
+												placeholder="Same as pickup if left blank"
+												className={inputClassName}
+												aria-invalid={fieldState.invalid}
+											/>
+											<FieldDescription>
+												Where clean laundry is dropped off after processing.
 											</FieldDescription>
 											{fieldState.invalid && (
 												<FieldError errors={[fieldState.error]} />

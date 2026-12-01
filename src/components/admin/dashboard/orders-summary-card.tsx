@@ -13,9 +13,12 @@ type OrdersSummaryCardProps = {
 }
 
 export const OrdersSummaryCard = memo(function OrdersSummaryCard({ orderCounts }: OrdersSummaryCardProps) {
-	const outForDelivery = orderCounts.inTransit + orderCounts.onDelivery
+	const outForDelivery = orderCounts["in-transit"] + orderCounts["on-delivery"]
 	const activeOrders =
-		orderCounts.pending + orderCounts.processing + orderCounts.readyForPickup + outForDelivery
+		orderCounts.pending +
+		orderCounts.processing +
+		orderCounts["ready-for-pickup"] +
+		outForDelivery
 
 	return (
 		<SummaryCard
@@ -26,7 +29,7 @@ export const OrdersSummaryCard = memo(function OrdersSummaryCard({ orderCounts }
 			caption="Not yet delivered"
 			breakdown={[
 				{ label: "In process", value: orderCounts.pending + orderCounts.processing },
-				{ label: "Ready", value: orderCounts.readyForPickup },
+				{ label: "Ready", value: orderCounts["ready-for-pickup"] },
 				{ label: "Delivery", value: outForDelivery },
 			]}
 		/>

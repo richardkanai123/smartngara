@@ -190,6 +190,7 @@ export const getClientDetailForAdmin = query({
 				phone: client.phone ?? null,
 				email: client.email ?? null,
 				pickupPoint: client.pickupPoint ?? null,
+				deliveryAddress: client.deliveryAddress ?? null,
 				isWalkIn: client.isWalkIn,
 				hasAccount: Boolean(client.userId),
 				createdAt: client.createdAt,
@@ -211,6 +212,8 @@ export const upsertWalkInClient = mutation({
 		name: v.string(),
 		phone: v.optional(v.string()),
 		email: v.optional(v.string()),
+		pickupPoint: v.optional(v.string()),
+		deliveryAddress: v.optional(v.string()),
 	},
 	handler: async (ctx, args) => {
 		await requireRole(ctx, ["admin", "staff"]);

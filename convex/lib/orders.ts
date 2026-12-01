@@ -8,6 +8,17 @@ import {
 	allocateOrderNumber,
 	resolveOrderHandlerStaffId,
 } from "./clientHelpers";
+import {
+	assertDispatchableCourier,
+	initialOrderStatusForLogistics,
+	insertDeliveryForOrder,
+	logisticsKindNeedsPickup,
+	logisticsKindValidator,
+	resolveDeliveryAddresses,
+	setCourierRouteStatus,
+	type LogisticsKind,
+} from "./deliveryHelpers";
+import { activeOrderTotal, tallyOrderStatuses } from "./orderStatus";
 
 const ACTIVE_ORDER_STATUSES = new Set([
 	"pending",
@@ -17,7 +28,7 @@ const ACTIVE_ORDER_STATUSES = new Set([
 	"on-delivery",
 ]);
 
-async function assertRackAcceptsOrder(
+export async function assertRackAcceptsOrder(
 	ctx: GenericMutationCtx<DataModel>,
 	rackId: Id<"racks">,
 ) {
@@ -34,13 +45,15 @@ async function assertRackAcceptsOrder(
 		.query("orders")
 		.withIndex("by_rackId", (q) => q.eq("rackId", rackId))
 		.collect();
-	const activeOrderCount = orders.filter((o) => ACTIVE_ORDER_STATUSES.has(o.status)).length;
+	const activeOrderCount = orders.filter((o) =>
+		ACTIVE_ORDER_STATUSES.has(o.status),
+	).length;
 	if (activeOrderCount >= rack.maxOrders) {
 		throw new Error("This rack is at capacity");
 	}
 }
 
-async function syncRackStatusAfterOrderChange(
+export async function syncRackStatusAfterOrderChange(
 	ctx: GenericMutationCtx<DataModel>,
 	rackId: Id<"racks">,
 ) {
@@ -54,7 +67,9 @@ async function syncRackStatusAfterOrderChange(
 		.query("orders")
 		.withIndex("by_rackId", (q) => q.eq("rackId", rackId))
 		.collect();
-	const activeOrderCount = orders.filter((o) => ACTIVE_ORDER_STATUSES.has(o.status)).length;
+	const activeOrderCount = orders.filter((o) =>
+		ACTIVE_ORDER_STATUSES.has(o.status),
+	).length;
 
 	let status: typeof rack.status = "available";
 	if (activeOrderCount >= rack.maxOrders) {
@@ -80,13 +95,23 @@ export const getOrderDetailForAdmin = query({
 		const order = await ctx.db.get(args.orderId);
 		if (!order) return null;
 
-		const [client, staff, rack, machine, delivery] = await Promise.all([
-			ctx.db.get(order.clientId),
-			ctx.db.get(order.handledByStaffId),
-			order.rackId ? ctx.db.get(order.rackId) : null,
-			order.machineId ? ctx.db.get(order.machineId) : null,
-			order.deliveryId ? ctx.db.get(order.deliveryId) : null,
-		]);
+		const processedMachineIdList = order.processedMachineIds ?? [];
+
+		const [client, staff, rack, machine, delivery, ...processedMachineDocs] =
+			await Promise.all([
+				ctx.db.get(order.clientId),
+				ctx.db.get(order.handledByStaffId),
+				order.rackId ? ctx.db.get(order.rackId) : null,
+				order.machineId ? ctx.db.get(order.machineId) : null,
+				order.deliveryId ? ctx.db.get(order.deliveryId) : null,
+				...processedMachineIdList.map((id) => ctx.db.get(id)),
+			]);
+
+		const processedMachines = processedMachineIdList.flatMap((id, index) => {
+			const doc = processedMachineDocs[index];
+			if (!doc) return [];
+			return [{ id: doc._id, title: doc.title }];
+		});
 
 		let pickupCourier: { id: Id<"couriers">; name: string } | null = null;
 		let deliveryCourier: { id: Id<"couriers">; name: string } | null = null;
@@ -122,41 +147,44 @@ export const getOrderDetailForAdmin = query({
 			cancelledReason: order.cancelledReason ?? null,
 			client: client
 				? {
-						id: client._id,
-						name: client.name,
-						phone: client.phone ?? null,
-						email: client.email ?? null,
-						isWalkIn: client.isWalkIn,
-					}
+					id: client._id,
+					name: client.name,
+					phone: client.phone ?? null,
+					email: client.email ?? null,
+					isWalkIn: client.isWalkIn,
+				}
 				: null,
 			staff: staff
 				? {
-						id: staff._id,
-						name: staff.name,
-					}
+					id: staff._id,
+					name: staff.name,
+				}
 				: null,
 			rack: rack
 				? {
-						id: rack._id,
-						label: rack.label,
-						location: rack.location,
-					}
+					id: rack._id,
+					label: rack.label,
+					location: rack.location,
+				}
 				: null,
 			machine: machine
 				? {
-						id: machine._id,
-						title: machine.title,
-						status: machine.status,
-					}
+					id: machine._id,
+					title: machine.title,
+					status: machine.status,
+				}
 				: null,
+			processedMachines,
 			delivery: delivery
 				? {
-						id: delivery._id,
-						status: delivery.status,
-						kind: delivery.kind,
-						pickupCourier,
-						deliveryCourier,
-					}
+					id: delivery._id,
+					status: delivery.status,
+					kind: delivery.kind,
+					pickupCourier,
+					deliveryCourier,
+					pickupAddress: delivery.pickupAddress ?? null,
+					deliveryAddress: delivery.deliveryAddress ?? null,
+				}
 				: null,
 		};
 	},
@@ -207,29 +235,8 @@ export const getOrdersOverviewForAdmin = query({
 			.order("desc")
 			.collect();
 
-		const counts = {
-			pending: 0,
-			in_transit: 0,
-			received: 0,
-			processing: 0,
-			ready_for_pickup: 0,
-			in_delivery: 0,
-			delivered: 0,
-			cancelled: 0,
-		};
-
-		for (const order of allOrders) {
-			const key = order.status as keyof typeof counts;
-			if (key in counts) counts[key]++;
-		}
-
-		const activeTotal =
-			counts.pending +
-			counts.in_transit +
-			counts.received +
-			counts.processing +
-			counts.ready_for_pickup +
-			counts.in_delivery;
+		const counts = tallyOrderStatuses(allOrders);
+		const activeTotal = activeOrderTotal(counts);
 
 		const slice = allOrders.slice(0, ORDERS_TABLE_LIMIT);
 
@@ -260,12 +267,95 @@ export const getOrdersOverviewForAdmin = query({
 	},
 });
 
+export const assignOrderToRack = mutation({
+	args: {
+		orderId: v.id("orders"),
+		rackId: v.id("racks"),
+	},
+	handler: async (ctx, args) => {
+		await requireRole(ctx, ["admin", "staff"]);
+
+		const order = await ctx.db.get(args.orderId);
+		if (!order) throw new Error("Order not found");
+		if (order.status === "cancelled" || order.status === "delivered") {
+			throw new Error("Cannot change rack on a closed order");
+		}
+		if (order.machineId) {
+			throw new Error("Release the machine before changing the staging rack");
+		}
+
+		if (order.rackId === args.rackId) {
+			const rack = await ctx.db.get(args.rackId);
+			return {
+				orderId: args.orderId,
+				rackId: args.rackId,
+				rackLabel: rack?.label ?? "",
+			};
+		}
+
+		const previousRackId = order.rackId;
+		await assertRackAcceptsOrder(ctx, args.rackId);
+
+		const now = Date.now();
+		await ctx.db.patch(args.orderId, {
+			rackId: args.rackId,
+			updatedAt: now,
+		});
+
+		if (previousRackId && previousRackId !== args.rackId) {
+			await syncRackStatusAfterOrderChange(ctx, previousRackId);
+		}
+		await syncRackStatusAfterOrderChange(ctx, args.rackId);
+
+		const rack = await ctx.db.get(args.rackId);
+		return {
+			orderId: args.orderId,
+			rackId: args.rackId,
+			rackLabel: rack?.label ?? "",
+		};
+	},
+});
+
+export const clearOrderRack = mutation({
+	args: {
+		orderId: v.id("orders"),
+	},
+	handler: async (ctx, args) => {
+		await requireRole(ctx, ["admin", "staff"]);
+
+		const order = await ctx.db.get(args.orderId);
+		if (!order) throw new Error("Order not found");
+		if (order.status === "cancelled" || order.status === "delivered") {
+			throw new Error("Cannot change rack on a closed order");
+		}
+		if (order.machineId) {
+			throw new Error("Release the machine before removing the staging rack");
+		}
+		if (!order.rackId) {
+			return { cleared: false as const };
+		}
+
+		const previousRackId = order.rackId;
+		const now = Date.now();
+		await ctx.db.patch(args.orderId, {
+			rackId: undefined,
+			updatedAt: now,
+		});
+		await syncRackStatusAfterOrderChange(ctx, previousRackId);
+
+		return { cleared: true as const, rackId: previousRackId };
+	},
+});
+
 export const createCounterOrder = mutation({
 	args: {
 		clientId: v.id("clients"),
 		handledByStaffId: v.optional(v.id("staff")),
 		items: v.array(orderItem),
 		requiresLogistics: v.boolean(),
+		logisticsKind: v.optional(logisticsKindValidator),
+		pickupCourierId: v.optional(v.id("couriers")),
+		deliveryAddress: v.optional(v.string()),
 		ironing: v.boolean(),
 		rackId: v.optional(v.id("racks")),
 		instructions: v.optional(v.string()),
@@ -298,6 +388,29 @@ export const createCounterOrder = mutation({
 			args.handledByStaffId,
 		);
 
+		let logisticsKind: LogisticsKind | undefined;
+		let pickupCourierId: Id<"couriers"> | undefined;
+
+		if (args.requiresLogistics) {
+			if (!args.logisticsKind) {
+				throw new Error("Choose a logistics type for this order");
+			}
+			logisticsKind = args.logisticsKind;
+			const needsPickup = logisticsKindNeedsPickup(logisticsKind);
+
+			if (needsPickup) {
+				if (!args.pickupCourierId) {
+					throw new Error("Pickup courier is required for this logistics type");
+				}
+				pickupCourierId = args.pickupCourierId;
+				await assertDispatchableCourier(ctx, pickupCourierId);
+			} else if (args.pickupCourierId) {
+				throw new Error("Pickup courier is not used for delivery-only orders");
+			}
+		} else if (args.logisticsKind || args.pickupCourierId || args.deliveryAddress) {
+			throw new Error("Logistics fields require delivery pickup to be enabled");
+		}
+
 		if (args.rackId) {
 			await assertRackAcceptsOrder(ctx, args.rackId);
 		}
@@ -312,12 +425,17 @@ export const createCounterOrder = mutation({
 			notes: item.notes?.trim() || undefined,
 		}));
 
+		const orderStatus =
+			args.requiresLogistics && logisticsKind
+				? initialOrderStatusForLogistics(logisticsKind, pickupCourierId !== undefined)
+				: "pending";
+
 		const orderId = await ctx.db.insert("orders", {
 			clientId: args.clientId,
 			handledByStaffId,
 			orderNumber,
 			rackId: args.rackId,
-			status: "pending",
+			status: orderStatus,
 			items,
 			requiresLogistics: args.requiresLogistics,
 			ironing: args.ironing,
@@ -329,6 +447,22 @@ export const createCounterOrder = mutation({
 			updatedAt: now,
 		});
 
+		let deliveryId: Id<"deliveries"> | undefined;
+
+		if (args.requiresLogistics && logisticsKind) {
+			const addresses = resolveDeliveryAddresses(client, args.deliveryAddress);
+			deliveryId = await insertDeliveryForOrder(ctx, {
+				orderId,
+				kind: logisticsKind,
+				pickupCourierId,
+				...addresses,
+			});
+			await ctx.db.patch(orderId, { deliveryId, updatedAt: now });
+			if (pickupCourierId) {
+				await setCourierRouteStatus(ctx, pickupCourierId, "pickup");
+			}
+		}
+
 		if (args.rackId) {
 			await syncRackStatusAfterOrderChange(ctx, args.rackId);
 		}
@@ -338,7 +472,8 @@ export const createCounterOrder = mutation({
 			orderNumber,
 			clientId: args.clientId,
 			clientName: client.name,
-			status: "pending" as const,
+			status: orderStatus,
+			deliveryId,
 		};
 	},
 });
