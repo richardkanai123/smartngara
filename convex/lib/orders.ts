@@ -53,6 +53,23 @@ export async function assertRackAcceptsOrder(
 	}
 }
 
+/** Removes rack staging on the order and recalculates rack capacity. */
+export async function detachOrderFromStagingRack(
+	ctx: GenericMutationCtx<DataModel>,
+	orderId: Id<"orders">,
+	order: { rackId?: Id<"racks"> },
+) {
+	if (!order.rackId) return { cleared: false as const };
+	const previousRackId = order.rackId;
+	const now = Date.now();
+	await ctx.db.patch(orderId, {
+		rackId: undefined,
+		updatedAt: now,
+	});
+	await syncRackStatusAfterOrderChange(ctx, previousRackId);
+	return { cleared: true as const, rackId: previousRackId };
+}
+
 export async function syncRackStatusAfterOrderChange(
 	ctx: GenericMutationCtx<DataModel>,
 	rackId: Id<"racks">,
@@ -331,19 +348,7 @@ export const clearOrderRack = mutation({
 		if (order.machineId) {
 			throw new Error("Release the machine before removing the staging rack");
 		}
-		if (!order.rackId) {
-			return { cleared: false as const };
-		}
-
-		const previousRackId = order.rackId;
-		const now = Date.now();
-		await ctx.db.patch(args.orderId, {
-			rackId: undefined,
-			updatedAt: now,
-		});
-		await syncRackStatusAfterOrderChange(ctx, previousRackId);
-
-		return { cleared: true as const, rackId: previousRackId };
+		return await detachOrderFromStagingRack(ctx, args.orderId, order);
 	},
 });
 

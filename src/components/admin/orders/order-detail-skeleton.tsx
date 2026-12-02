@@ -8,7 +8,7 @@ export function OrderDetailSkeleton() {
 	return (
 		<div className="mx-auto flex w-full max-w-[1680px] flex-col gap-4 p-4 md:p-6">
 			<Skeleton className="h-4 w-24" />
-			<Skeleton className="h-16 w-full" />
+			<Skeleton className="h-[9.5rem] w-full sm:h-36" />
 			<div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
 				<div className="flex flex-col gap-4">
 					<Skeleton className="h-72 w-full" />

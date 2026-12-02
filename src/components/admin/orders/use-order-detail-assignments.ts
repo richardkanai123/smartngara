@@ -2,7 +2,7 @@
 
 import { api } from "@convex/_generated/api"
 import type { Id } from "@convex/_generated/dataModel"
-import { useMutation, useQuery } from "convex/react"
+import { useConvexAuth, useMutation, useQuery } from "convex/react"
 import { useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -28,6 +28,8 @@ export type OrderAssignmentPending =
 	| null
 
 export function useOrderDetailAssignments(order: OrderDetailForAdmin) {
+	const { isAuthenticated } = useConvexAuth()
+	const authArgs = isAuthenticated ? {} : ("skip" as const)
 	const assignMachine = useMutation(api.lib.machines.assignOrderToMachine)
 	const unassignMachine = useMutation(api.lib.machines.unassignOrderFromMachine)
 	const assignOrderToRack = useMutation(api.lib.orders.assignOrderToRack)
@@ -38,9 +40,9 @@ export function useOrderDetailAssignments(order: OrderDetailForAdmin) {
 	const markReady = useMutation(api.lib.deliveries.markOrderReadyForPickup)
 	const markComplete = useMutation(api.lib.deliveries.markDeliveryComplete)
 
-	const idleMachines = useQuery(api.lib.machines.listIdleMachines)
-	const availableRacks = useQuery(api.lib.racks.listAvailableRacks, {})
-	const couriers = useQuery(api.lib.deliveries.listCouriersForDispatch)
+	const idleMachines = useQuery(api.lib.machines.listIdleMachines, authArgs)
+	const availableRacks = useQuery(api.lib.racks.listAvailableRacks, authArgs)
+	const couriers = useQuery(api.lib.deliveries.listCouriersForDispatch, authArgs)
 
 	const [machinePick, setMachinePick] = useState<Id<"machines"> | undefined>()
 	const [rackPick, setRackPick] = useState<Id<"racks"> | undefined>()
@@ -51,8 +53,11 @@ export function useOrderDetailAssignments(order: OrderDetailForAdmin) {
 
 	const closed = order.status === "cancelled" || order.status === "delivered"
 	const nextAction = resolveOrderNextAction(order)
-	const canAssignMachine = !closed && !order.machine
-	const canChangeRack = !closed && !order.machine
+	const canAssignMachine =
+		!closed &&
+		!order.machine &&
+		(order.status === "pending" || order.status === "processing")
+	const canChangeRack = !closed && !order.machine && order.status !== "on-delivery"
 	const deliveryKind = order.delivery?.kind
 	const showDeliveryCourier =
 		order.requiresLogistics &&
@@ -84,8 +89,22 @@ export function useOrderDetailAssignments(order: OrderDetailForAdmin) {
 	const selectedRack = useMemo(() => {
 		const id = rackPick ?? order.rack?.id
 		if (!id) return undefined
-		return availableRacks?.find((r) => r.id === id)
-	}, [rackPick, order.rack?.id, availableRacks])
+		const fromList = availableRacks?.find((r) => r.id === id)
+		if (fromList) return fromList
+		if (order.rack?.id === id) {
+			return {
+				id: order.rack.id,
+				label: order.rack.label,
+				location: order.rack.location,
+			}
+		}
+		return undefined
+	}, [rackPick, order.rack, availableRacks])
+
+	const rackSelectionDirty = useMemo(
+		() => rackPick !== undefined && rackPick !== order.rack?.id,
+		[rackPick, order.rack?.id],
+	)
 
 	async function runAction<T>(kind: NonNullable<OrderAssignmentPending>, work: () => Promise<T>) {
 		if (lockRef.current) return
@@ -203,13 +222,23 @@ export function useOrderDetailAssignments(order: OrderDetailForAdmin) {
 			toast.error("Choose a staging rack")
 			return
 		}
-		return runAction("rack-assign", () =>
-			assignOrderToRack({ orderId: order.id, rackId: rackPick }),
-		)
+		if (rackPick === order.rack?.id) {
+			toast.error("Choose a different rack")
+			return
+		}
+		return runAction("rack-assign", async () => {
+			const result = await assignOrderToRack({ orderId: order.id, rackId: rackPick })
+			setRackPick(undefined)
+			return result
+		})
 	}
 
 	function onClearRack() {
-		return runAction("rack-assign", () => clearOrderRack({ orderId: order.id }))
+		return runAction("rack-assign", async () => {
+			const result = await clearOrderRack({ orderId: order.id })
+			setRackPick(undefined)
+			return result
+		})
 	}
 
 	return {
@@ -238,6 +267,7 @@ export function useOrderDetailAssignments(order: OrderDetailForAdmin) {
 		selectedPickupCourier,
 		selectedDeliveryCourier,
 		selectedRack,
+		rackSelectionDirty,
 		runAction,
 		runNextAction,
 		isNextActionSpinner,

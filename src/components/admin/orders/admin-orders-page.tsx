@@ -2,7 +2,7 @@
 
 import { api } from "@convex/_generated/api"
 import { Plus } from "@phosphor-icons/react"
-import { useQuery } from "convex/react"
+import { useConvexAuth, useQuery } from "convex/react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 
@@ -21,9 +21,13 @@ const OrdersTable = dynamic(
 )
 
 export function AdminOrdersPage() {
-	const overview = useQuery(api.lib.orders.getOrdersOverviewForAdmin)
+	const { isAuthenticated, isLoading: isAuthLoading } = useConvexAuth()
+	const overview = useQuery(
+		api.lib.orders.getOrdersOverviewForAdmin,
+		isAuthenticated ? {} : "skip",
+	)
 
-	if (overview === undefined) {
+	if (isAuthLoading || !isAuthenticated || overview === undefined) {
 		return <OrdersPageSkeleton />
 	}
 

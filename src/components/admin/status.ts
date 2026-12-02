@@ -118,6 +118,17 @@ export const ORDER_STATUS_CLASS: Record<OrderStatus, string> = {
 	cancelled: "text-status-down",
 }
 
+/** Muted surface behind order status pills — semantic tint, not loud fills. */
+export const ORDER_STATUS_SURFACE: Record<OrderStatus, string> = {
+	pending: "border-border bg-muted/40",
+	processing: "border-primary/15 bg-primary/5",
+	"ready-for-pickup": "border-status-working/20 bg-status-working/8",
+	"in-transit": "border-primary/15 bg-primary/5",
+	"on-delivery": "border-primary/15 bg-primary/5",
+	delivered: "border-status-working/20 bg-status-working/8",
+	cancelled: "border-destructive/20 bg-destructive/5",
+}
+
 export const ORDER_PIPELINE_RANK: Record<OrderStatus, number> = {
 	pending: 0,
 	"in-transit": 1,

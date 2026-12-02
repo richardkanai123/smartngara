@@ -16,10 +16,7 @@ import {
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 
-import {
-	OrderAssignmentRow,
-	OrderAssignmentSectionTitle,
-} from "./order-assignment-primitives"
+import { OrderAssignmentSectionTitle } from "./order-assignment-primitives"
 import type { OrderDetailAssignmentsViewModel } from "./use-order-detail-assignments"
 
 type OrderDetailProductionSectionProps = Pick<
@@ -37,6 +34,7 @@ type OrderDetailProductionSectionProps = Pick<
 	| "setRackPick"
 	| "selectedMachine"
 	| "selectedRack"
+	| "rackSelectionDirty"
 > & {
 	onUnassignMachine: () => void
 	onAssignMachine: () => void
@@ -58,6 +56,7 @@ export function OrderDetailProductionSection({
 	setRackPick,
 	selectedMachine,
 	selectedRack,
+	rackSelectionDirty,
 	onUnassignMachine,
 	onAssignMachine,
 	onChangeRack,
@@ -77,7 +76,14 @@ export function OrderDetailProductionSection({
 		}
 		return base
 	}, [availableRacks, order.rack])
-	const showRackControls = canChangeRack
+
+	const rackSelectValue = rackPick ?? order.rack?.id ?? null
+
+	const rackTriggerLabel = selectedRack
+		? `${selectedRack.label} · ${selectedRack.location}`
+		: order.rack
+			? `${order.rack.label} · ${order.rack.location}`
+			: null
 
 	return (
 		<section className="px-4 py-4">
@@ -117,36 +123,19 @@ export function OrderDetailProductionSection({
 					<p className="text-xs text-muted-foreground">No machine assigned.</p>
 				)}
 
-				<div className="space-y-3">
-					{order.rack ? (
-						<OrderAssignmentRow
-							label="Staging rack"
-							value={`${order.rack.label} · ${order.rack.location}`}
-						/>
-					) : (
-						<p className="text-xs text-muted-foreground">No staging rack assigned.</p>
-					)}
-
-					{showRackControls ? (
-						<Field>
-							<FieldLabel>Change staging rack</FieldLabel>
-							<div className="flex flex-col gap-2 sm:flex-row">
+				<div className="space-y-2">
+					<p className="text-[11px] text-muted-foreground">Staging rack</p>
+					<div className="flex flex-wrap items-start justify-between gap-2">
+						<div className="min-w-0 flex-1 basis-[12rem]">
+							{canChangeRack ? (
 								<Select
-									value={rackPick ?? order.rack?.id ?? null}
+									value={rackSelectValue}
 									onValueChange={(value) => setRackPick(value as Id<"racks">)}
 								>
-									<SelectTrigger className="h-10 w-full sm:flex-1">
-										{(rackPick ?? order.rack) && selectedRack ? (
-											<span className="line-clamp-1 flex-1 text-left">
-												{selectedRack.label} · {selectedRack.location}
-											</span>
-										) : rackPick && selectedRack ? (
-											<span className="line-clamp-1 flex-1 text-left">
-												{selectedRack.label} · {selectedRack.location}
-											</span>
-										) : order.rack ? (
-											<span className="line-clamp-1 flex-1 text-left">
-												{order.rack.label} · {order.rack.location}
+									<SelectTrigger className="h-10 w-full" aria-label="Staging rack">
+										{rackTriggerLabel ? (
+											<span className="line-clamp-1 flex-1 text-left text-sm font-semibold">
+												{rackTriggerLabel}
 											</span>
 										) : (
 											<SelectValue placeholder="Choose rack" />
@@ -166,30 +155,48 @@ export function OrderDetailProductionSection({
 										)}
 									</SelectContent>
 								</Select>
-								<div className="flex shrink-0 gap-2">
+							) : order.rack ? (
+								<p className="text-sm font-semibold">
+									{order.rack.label} · {order.rack.location}
+								</p>
+							) : (
+								<p className="text-xs text-muted-foreground">Not staged yet.</p>
+							)}
+						</div>
+						{canChangeRack ? (
+							<div className="flex shrink-0 gap-2">
+								<Button
+									type="button"
+									size="sm"
+									disabled={!rackSelectionDirty || pending !== null}
+									onClick={() => void onChangeRack()}
+								>
+									{pending === "rack-assign" ? <Spinner className="size-4" /> : "Update"}
+								</Button>
+								{order.rack ? (
 									<Button
 										type="button"
-										disabled={!rackPick || pending !== null}
-										onClick={() => void onChangeRack()}
+										variant="outline"
+										size="sm"
+										disabled={pending !== null}
+										onClick={() => void onClearRack()}
 									>
-										{pending === "rack-assign" ? <Spinner className="size-4" /> : "Update"}
+										Clear
 									</Button>
-									{order.rack ? (
-										<Button
-											type="button"
-											variant="outline"
-											disabled={pending !== null}
-											onClick={() => void onClearRack()}
-										>
-											Clear
-										</Button>
-									) : null}
-								</div>
+								) : null}
 							</div>
-							<FieldDescription className="mt-1.5">
-								Not available while a machine is assigned or after delivery.
-							</FieldDescription>
-						</Field>
+						) : null}
+					</div>
+					{canChangeRack ? (
+						<FieldDescription>
+							{order.rack
+								? "Pick another rack and update, or clear staging."
+								: "Choose a rack to stage this order after intake."}
+						</FieldDescription>
+					) : !closed && order.machine ? (
+						<FieldDescription>
+							Release the machine before changing or clearing the staging rack.
+						</FieldDescription>
 					) : null}
 				</div>
 

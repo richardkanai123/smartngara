@@ -67,6 +67,43 @@ export const listMachines = query({
     },
 });
 
+export const getMachineActiveOrderForAdmin = query({
+    args: {
+        machineId: v.id("machines"),
+    },
+    handler: async (ctx, args) => {
+        await requireRole(ctx, ["admin", "staff"]);
+
+        const machine = await ctx.db.get(args.machineId);
+        if (!machine) return null;
+
+        if (!machine.currentOrderId) {
+            return {
+                machineId: args.machineId,
+                order: null,
+            };
+        }
+
+        const order = await ctx.db.get(machine.currentOrderId);
+        if (!order) {
+            return {
+                machineId: args.machineId,
+                order: null,
+            };
+        }
+
+        return {
+            machineId: args.machineId,
+            order: {
+                id: order._id,
+                orderNumber: order.orderNumber,
+                status: order.status,
+                updatedAt: order.updatedAt,
+            },
+        };
+    },
+});
+
 export const listIdleMachines = query({
     args: {},
     handler: async (ctx) => {
@@ -188,6 +225,14 @@ export const assignOrderToMachine = mutation({
         }
         if (order.machineId) {
             throw new Error("Order is already assigned to a machine");
+        }
+        if (
+            order.status !== "pending" &&
+            order.status !== "processing"
+        ) {
+            throw new Error(
+                "Only orders in intake or production can be assigned to a machine",
+            );
         }
 
         await ctx.db.patch(args.machineId, {

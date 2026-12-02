@@ -2,10 +2,7 @@ import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { mutation, query } from "../_generated/server";
 import { requireRole } from "./authHelpers";
-import {
-	assertRackAcceptsOrder,
-	syncRackStatusAfterOrderChange,
-} from "./orders";
+import { detachOrderFromStagingRack } from "./orders";
 import {
 	assertDispatchableCourier,
 	DISPATCHABLE_COURIER_STATUSES,
@@ -137,6 +134,7 @@ export const assignCourierToOrder = mutation({
 					status: "on-delivery",
 					updatedAt: now,
 				});
+				await detachOrderFromStagingRack(ctx, args.orderId, order);
 			}
 		}
 
@@ -239,17 +237,10 @@ export const markOrderReadyForPickup = mutation({
 			if (!order) throw new Error("Order not found");
 		}
 
-		const previousRackId = order.rackId;
-
 		await ctx.db.patch(args.orderId, {
 			status: "ready-for-pickup",
-			rackId: undefined,
 			updatedAt: now,
 		});
-
-		if (previousRackId) {
-			await syncRackStatusAfterOrderChange(ctx, previousRackId);
-		}
 
 		const deliveryRecord = order.deliveryId
 			? await ctx.db.get(order.deliveryId)
@@ -275,7 +266,7 @@ export const markOrderReadyForPickup = mutation({
 			orderId: args.orderId,
 			status: "ready-for-pickup" as const,
 			needsDeliveryDispatch,
-			releasedRack: Boolean(previousRackId),
+			stagedOnRack: Boolean(order.rackId),
 		};
 	},
 });
@@ -323,11 +314,12 @@ export const markDeliveryComplete = mutation({
 			completedAt: now,
 			updatedAt: now,
 		});
+		const rackResult = await detachOrderFromStagingRack(ctx, args.orderId, order);
 
-		if (order.rackId) {
-			await syncRackStatusAfterOrderChange(ctx, order.rackId);
-		}
-
-		return { orderId: args.orderId, status: "delivered" as const };
+		return {
+			orderId: args.orderId,
+			status: "delivered" as const,
+			releasedRack: rackResult.cleared,
+		};
 	},
 });

@@ -141,6 +141,39 @@ export const listRacksForAdmin = query({
 	},
 });
 
+export const listOrdersOnRackForAdmin = query({
+	args: {
+		rackId: v.id("racks"),
+	},
+	handler: async (ctx, args) => {
+		await requireRole(ctx, ["admin", "staff"]);
+
+		const rack = await ctx.db.get(args.rackId);
+		if (!rack) return null;
+
+		const orders = await ctx.db
+			.query("orders")
+			.withIndex("by_rackId", (q) => q.eq("rackId", args.rackId))
+			.collect();
+
+		const active = orders
+			.filter((o) => ACTIVE_ORDER_STATUSES.has(o.status))
+			.sort((a, b) => b.updatedAt - a.updatedAt);
+
+		return {
+			rackId: args.rackId,
+			activeOrderCount: active.length,
+			maxOrders: rack.maxOrders,
+			orders: active.map((o) => ({
+				id: o._id,
+				orderNumber: o.orderNumber,
+				status: o.status,
+				updatedAt: o.updatedAt,
+			})),
+		};
+	},
+});
+
 export const checkRackAvailability = query({
 	args: {
 		rackId: v.id("racks"),

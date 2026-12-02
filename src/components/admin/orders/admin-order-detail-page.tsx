@@ -2,7 +2,7 @@
 
 import { api } from "@convex/_generated/api"
 import type { Id } from "@convex/_generated/dataModel"
-import { useQuery } from "convex/react"
+import { useConvexAuth, useQuery } from "convex/react"
 import dynamic from "next/dynamic"
 
 import { AdminBackLink } from "@/components/admin/shell/admin-back-link"
@@ -27,11 +27,13 @@ const OrderDetailAssignments = dynamic(
 )
 
 export function AdminOrderDetailPage({ orderId }: { orderId: string }) {
-	const detail = useQuery(api.lib.orders.getOrderDetailForAdmin, {
-		orderId: orderId as Id<"orders">,
-	})
+	const { isAuthenticated, isLoading: isAuthLoading } = useConvexAuth()
+	const detail = useQuery(
+		api.lib.orders.getOrderDetailForAdmin,
+		isAuthenticated ? { orderId: orderId as Id<"orders"> } : "skip",
+	)
 
-	if (detail === undefined) {
+	if (isAuthLoading || !isAuthenticated || detail === undefined) {
 		return <OrderDetailSkeleton />
 	}
 

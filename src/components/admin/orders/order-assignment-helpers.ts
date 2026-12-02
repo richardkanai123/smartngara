@@ -60,12 +60,18 @@ export function resolveOrderNextAction(order: OrderDetailForAdmin): OrderNextAct
 			parts.unshift(`Releases ${order.machine.title} on the machine.`);
 		}
 		if (order.rack) {
-			parts.push(`Frees staging rack ${order.rack.label}.`);
-		} else {
-			parts.push("Any staging rack slot is freed.");
+			parts.push(
+				`Laundry stays on staging rack ${order.rack.label} until customer pickup or delivery dispatch.`,
+			);
+		} else if (needsDelivery) {
+			parts.push("Stage on a rack before dispatch if needed.");
 		}
 		if (needsDelivery) {
-			parts.push("Next, assign a delivery courier.");
+			parts.push(
+				"Next, assign a delivery courier; the rack slot frees when the courier leaves with the order.",
+			);
+		} else if (order.rack) {
+			parts.push("The rack slot frees when the customer collects.");
 		}
 
 		return {
@@ -80,7 +86,9 @@ export function resolveOrderNextAction(order: OrderDetailForAdmin): OrderNextAct
 			return {
 				kind: "assign-delivery",
 				label: "Dispatch courier",
-				hint: "Assign a courier to return clean laundry to the customer.",
+				hint: order.rack
+					? `Courier picks up from ${order.rack.label}; the staging slot frees when they leave the shop.`
+					: "Assign a courier to return clean laundry to the customer.",
 			}
 		}
 

@@ -40,6 +40,7 @@ import type * as notifications from "../notifications.js";
 import type * as orders from "../orders.js";
 import type * as racks from "../racks.js";
 import type * as seed_racks from "../seed/racks.js";
+import type * as seed_scenarioWalkInOrders from "../seed/scenarioWalkInOrders.js";
 import type * as staff from "../staff.js";
 import type * as staffShifts from "../staffShifts.js";
 import type * as transactions from "../transactions.js";
@@ -84,6 +85,7 @@ declare const fullApi: ApiFromModules<{
   orders: typeof orders;
   racks: typeof racks;
   "seed/racks": typeof seed_racks;
+  "seed/scenarioWalkInOrders": typeof seed_scenarioWalkInOrders;
   staff: typeof staff;
   staffShifts: typeof staffShifts;
   transactions: typeof transactions;

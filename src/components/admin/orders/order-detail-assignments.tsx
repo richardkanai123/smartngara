@@ -48,6 +48,7 @@ export function OrderDetailAssignments({ order }: { order: OrderDetailForAdmin }
 						setRackPick={vm.setRackPick}
 						selectedMachine={vm.selectedMachine}
 						selectedRack={vm.selectedRack}
+						rackSelectionDirty={vm.rackSelectionDirty}
 						onUnassignMachine={vm.onUnassignMachine}
 						onAssignMachine={vm.onAssignMachine}
 						onChangeRack={vm.onChangeRack}

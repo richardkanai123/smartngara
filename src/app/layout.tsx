@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import Header from "@/components/layout/header";
 import { ConvexClientProvider } from "@/components/convex-provider";
+import { getToken } from "@/lib/auth-server";
 const merriweatherHeading = Merriweather({ subsets: ['latin'], variable: '--font-heading' });
 
 const fontSans = Roboto({
@@ -28,11 +29,12 @@ export const metadata: Metadata = {
 };
 
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const token = await getToken();
   return (
     <html lang="en" suppressHydrationWarning className={cn("font-mono", jetbrainsMono.variable, merriweatherHeading.variable)}>
       <body
@@ -44,7 +46,7 @@ export default function RootLayout({
           enableSystem
           enableColorScheme
         >
-          <ConvexClientProvider>
+          <ConvexClientProvider initialToken={token}>
             <div className="flex min-h-dvh flex-col">
               <div className="w-full shrink-0">
                 <Header />
