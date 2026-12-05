@@ -1,0 +1,11 @@
+{
+ "page": null,
+ "url": "http://localhost:3000/admin",
+ "root": null,
+ "kind": "software",
+ "category": "laundry POS operations dashboard",
+ "primary": "monitor shop floor and open orders",
+ "rounds": 3,
+ "start": "2026-12-05T07:13:44.091Z",
+ "by": "gate.mjs --start"
+}
