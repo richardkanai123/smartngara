@@ -4,6 +4,7 @@ import {
 	GearSix,
 	House,
 	Invoice,
+	NavigationArrow,
 	Receipt,
 	Stack,
 	Truck,
@@ -19,6 +20,7 @@ export const ADMIN_INVITE_PATH = "/admin/staff/invite" as const
 export type AdminSection =
 	| "dashboard"
 	| "orders"
+	| "deliveries"
 	| "invoices"
 	| "machines"
 	| "racks"
@@ -54,6 +56,14 @@ export const ADMIN_NAV: AdminNavItem[] = [
 		label: "Orders",
 		subtitle: "Every order, from drop-off to delivery",
 		icon: Receipt,
+	},
+	{
+		id: "deliveries",
+		section: "deliveries",
+		href: "/admin/deliveries",
+		label: "Deliveries",
+		subtitle: "Pickup and return runs on the road",
+		icon: NavigationArrow,
 	},
 	{
 		id: "invoices",
@@ -100,7 +110,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
 		section: "couriers",
 		href: "/admin/couriers",
 		label: "Couriers",
-		subtitle: "Pickups and deliveries",
+		subtitle: "Driver roster and availability",
 		icon: Truck,
 	},
 	{
