@@ -7,66 +7,22 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { MachineFigure } from "@/components/admin/art/machine-figure"
 import AddNewMachine from "@/components/admin/machines/add-new-machine"
 import { MachineFleetGrid, MachineFleetStatusLegend } from "@/components/admin/machines/machine-fleet-grid"
+import {
+	MachineFleetFilterTabs,
+	type MachineFleetStatusFilter,
+} from "@/components/admin/machines/machine-fleet-filter-tabs"
 import { MachineManageSheet } from "@/components/admin/machines/machine-manage-sheet"
+import { MachinesPageSkeleton } from "@/components/admin/machines/machines-page-skeleton"
+import { MachinesPageSummary } from "@/components/admin/machines/machines-page-summary"
 import type { FleetMachineRow } from "@/components/admin/machines/types"
-import type { MachineStatus } from "@/components/admin/status"
 import { Panel, PanelEmpty } from "@/components/admin/dashboard/panel"
-import { panelClass } from "@/components/admin/dashboard/panel"
-import { Skeleton } from "@/components/ui/skeleton"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { cn } from "@/lib/utils"
-
-type StatusFilter = MachineStatus | "all"
-
-const FILTER_TABS: { value: StatusFilter; label: string }[] = [
-	{ value: "all", label: "All" },
-	{ value: "working", label: "Running" },
-	{ value: "idle", label: "Idle" },
-	{ value: "unavailable", label: "Out of order" },
-]
-
-function MachinesPageSkeleton() {
-	return (
-		<div className="mx-auto w-full max-w-[1680px] space-y-4 p-4 md:p-6">
-			<div className="flex flex-wrap items-end justify-between gap-3">
-				<div className="space-y-2">
-					<Skeleton className="h-7 w-32" />
-					<Skeleton className="h-4 w-48" />
-				</div>
-				<Skeleton className="h-9 w-36" />
-			</div>
-			<section className={cn(panelClass, "flex flex-col")}>
-				<div className="flex items-center justify-between gap-3 px-4 pt-4 pb-3">
-					<Skeleton className="h-4 w-20" />
-					<Skeleton className="h-4 w-24" />
-				</div>
-				<div className="flex gap-2 border-b border-border px-4 pb-3">
-					{Array.from({ length: 4 }).map((_, i) => (
-						<Skeleton key={i} className="h-8 w-20" />
-					))}
-				</div>
-				<div className="grid grid-cols-2 border-t border-border sm:grid-cols-4">
-					{Array.from({ length: 8 }).map((_, i) => (
-						<div
-							key={i}
-							className="flex flex-col items-center gap-2 border-r border-b border-border px-3 py-6 even:border-r-0 sm:even:border-r sm:nth-[4n]:border-r-0"
-						>
-							<Skeleton className="aspect-square w-16 sm:w-[4.5rem]" />
-							<Skeleton className="h-3 w-20" />
-							<Skeleton className="h-3 w-14" />
-						</div>
-					))}
-				</div>
-			</section>
-		</div>
-	)
-}
+import { AdminBackLink } from "@/components/admin/shell/admin-back-link"
 
 export function AdminMachinesPage() {
 	const data = useQuery(api.lib.machines.listMachinesForAdmin)
 	const currentUser = useQuery(api.lib.userRoles.getCurrentUserWithRole)
 	const canManageFleet = currentUser?.role === "admin"
-	const [filter, setFilter] = useState<StatusFilter>("all")
+	const [filter, setFilter] = useState<MachineFleetStatusFilter>("all")
 	const [selected, setSelected] = useState<FleetMachineRow | null>(null)
 	const [sheetOpen, setSheetOpen] = useState(false)
 	const fleetPanelRef = useRef<HTMLElement>(null)
@@ -94,25 +50,32 @@ export function AdminMachinesPage() {
 	}
 
 	const total = data.machines.length
-	const running = data.counts.working
 	const panelMeta =
 		filter === "all"
 			? `${total} machine${total === 1 ? "" : "s"}`
 			: `${visible.length} shown`
 
 	return (
-		<div className="mx-auto w-full max-w-[1680px] space-y-4 p-4 md:p-6">
-			<header className="flex flex-wrap items-end justify-between gap-3">
+		<div className="mx-auto flex w-full max-w-[1680px] flex-col gap-4 p-4 md:p-6">
+			<AdminBackLink href="/admin" label="Dashboard" />
+
+			<header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
 				<div>
 					<h1 className="font-heading text-xl tracking-tight text-foreground">Machines</h1>
 					<p className="mt-1 text-xs text-muted-foreground">
-						{running} running · {total} in fleet
+						Washer and dryer fleet — status, capacity, and assignments
 					</p>
 				</div>
-				{canManageFleet ? <AddNewMachine /> : null}
+				{canManageFleet ? (
+					<div className="shrink-0">
+						<AddNewMachine />
+					</div>
+				) : null}
 			</header>
 
-			<Panel ref={fleetPanelRef} title="Fleet" meta={total > 0 ? panelMeta : undefined} id="fleet-panel">
+			<MachinesPageSummary totalMachines={total} counts={data.counts} />
+
+			<Panel ref={fleetPanelRef} title="Fleet board" meta={total > 0 ? panelMeta : undefined} id="fleet-panel">
 				{total === 0 ? (
 					<PanelEmpty>
 						<div className="w-14 opacity-50">
@@ -123,26 +86,13 @@ export function AdminMachinesPage() {
 					</PanelEmpty>
 				) : (
 					<>
-						<div className="border-b border-border px-4 pb-3">
-							<Tabs
+						<div className="border-b border-border px-4 pt-1 pb-3">
+							<MachineFleetFilterTabs
 								value={filter}
-								onValueChange={(value) => setFilter(value as StatusFilter)}
-							>
-								<TabsList variant="line" className="h-9 w-full justify-start overflow-x-auto sm:w-auto">
-									{FILTER_TABS.map((tab) => (
-										<TabsTrigger key={tab.value} value={tab.value} className="text-xs">
-											{tab.label}
-											{tab.value === "all" ? (
-												<span className="ml-1.5 tabular-nums text-muted-foreground">{total}</span>
-											) : (
-												<span className="ml-1.5 tabular-nums text-muted-foreground">
-													{data.counts[tab.value]}
-												</span>
-											)}
-										</TabsTrigger>
-									))}
-								</TabsList>
-							</Tabs>
+								onValueChange={setFilter}
+								counts={data.counts}
+								total={total}
+							/>
 						</div>
 						<MachineFleetGrid
 							machines={visible}

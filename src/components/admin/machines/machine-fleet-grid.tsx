@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils"
 
 import { MachineFigure } from "@/components/admin/art/machine-figure"
-import { MACHINE_STATUS, type MachineStatus, TONE_BG, TONE_TEXT } from "@/components/admin/status"
+import { MACHINE_STATUS, type MachineStatus, TONE_BG } from "@/components/admin/status"
 import { PanelEmpty } from "@/components/admin/dashboard/panel"
 
 export type FleetGridMachine = {
@@ -68,7 +68,7 @@ export function MachineFleetGrid<T extends FleetGridMachine>({
 								<MachineFigure status={machine.status} />
 							</div>
 							<span className="w-full truncate text-xs font-semibold">{machine.title}</span>
-							<span className={cn("text-[11px] font-medium", TONE_TEXT[meta.tone])}>{meta.label}</span>
+							<span className="sr-only">{meta.label}</span>
 						</button>
 					</li>
 				)
