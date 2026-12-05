@@ -19,6 +19,7 @@ import {
 	type LogisticsKind,
 } from "./deliveryHelpers";
 import { activeOrderTotal, tallyOrderStatuses } from "./orderStatus";
+import { getActiveInvoiceForOrder } from "./invoiceHelpers";
 
 const ACTIVE_ORDER_STATUSES = new Set([
 	"pending",
@@ -146,6 +147,8 @@ export const getOrderDetailForAdmin = query({
 			}
 		}
 
+		const activeInvoice = await getActiveInvoiceForOrder(ctx, order._id);
+
 		return {
 			id: order._id,
 			orderNumber: order.orderNumber,
@@ -201,6 +204,25 @@ export const getOrderDetailForAdmin = query({
 					deliveryCourier,
 					pickupAddress: delivery.pickupAddress ?? null,
 					deliveryAddress: delivery.deliveryAddress ?? null,
+					pickupFee: delivery.pickupFee ?? null,
+					deliveryFee: delivery.deliveryFee ?? null,
+				}
+				: null,
+			invoice: activeInvoice
+				? {
+					id: activeInvoice._id,
+					invoiceNumber: activeInvoice.invoiceNumber,
+					status: activeInvoice.status,
+					notes: activeInvoice.notes ?? null,
+					lineItems: activeInvoice.lineItems,
+					processingFee: activeInvoice.processingFee,
+					ironingFee: activeInvoice.ironingFee,
+					pickupFee: activeInvoice.pickupFee,
+					deliveryFee: activeInvoice.deliveryFee,
+					itemsSubtotal: activeInvoice.itemsSubtotal,
+					totalAmount: activeInvoice.totalAmount,
+					amountDue: activeInvoice.amountDue,
+					createdAt: activeInvoice.createdAt,
 				}
 				: null,
 		};

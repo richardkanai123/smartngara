@@ -1,13 +1,10 @@
+import { DELIVERY_KIND_LABEL as DELIVERY_KIND_LABEL_SHARED } from "@/components/admin/status"
 import type { OrderDetailForAdmin } from "./types"
 
 export const DELIVERY_KIND_LABEL: Record<
 	NonNullable<OrderDetailForAdmin["delivery"]>["kind"],
 	string
-> = {
-	"pickup-only": "Pickup only",
-	"delivery-only": "Delivery only",
-	"round-trip": "Round trip",
-}
+> = DELIVERY_KIND_LABEL_SHARED
 
 export type OrderNextActionKind =
 	| "arrived"
@@ -16,11 +13,35 @@ export type OrderNextActionKind =
 	| "ready"
 	| "assign-delivery"
 	| "complete"
+	| "issue-invoice"
 
 export type OrderNextAction = {
 	kind: OrderNextActionKind
 	label: string
 	hint: string
+	disabled?: boolean
+}
+
+export function invoiceAllowsHandoff(order: OrderDetailForAdmin): boolean {
+	return order.invoice?.status === "paid" && order.invoice.amountDue <= 0
+}
+
+function applyHandoffPaymentGate(
+	action: OrderNextAction,
+	order: OrderDetailForAdmin,
+): OrderNextAction {
+	if (action.kind !== "complete" || invoiceAllowsHandoff(order)) {
+		return action
+	}
+
+	const invoice = order.invoice
+	return {
+		...action,
+		disabled: true,
+		hint: invoice
+			? `Invoice ${invoice.invoiceNumber} is ${invoice.status} (${invoice.amountDue.toFixed(2)} due). Record full payment before handoff.`
+			: "Issue and pay the invoice in full before handoff.",
+	}
 }
 
 export function needsReturnDelivery(
@@ -40,8 +61,23 @@ function needsReturnDeliveryForOrder(order: OrderDetailForAdmin): boolean {
 	return Boolean(kind && needsReturnDelivery(kind))
 }
 
+const ISSUE_INVOICE_NEXT_STEP_HINT =
+	"Enter charges in Billing on this page and issue an invoice before marking this order ready for pickup or delivery."
+
 export function resolveOrderNextAction(order: OrderDetailForAdmin): OrderNextAction | null {
 	if (order.status === "cancelled" || order.status === "delivered") return null
+
+	if (
+		!order.invoice &&
+		(order.status === "pending" || order.status === "processing")
+	) {
+		return {
+			kind: "issue-invoice",
+			label: "Issue invoice first",
+			hint: ISSUE_INVOICE_NEXT_STEP_HINT,
+			disabled: true,
+		}
+	}
 
 	if (order.status === "in-transit" && order.requiresLogistics) {
 		return {
@@ -96,22 +132,28 @@ export function resolveOrderNextAction(order: OrderDetailForAdmin): OrderNextAct
 			order.requiresLogistics && order.delivery?.kind === "pickup-only"
 		const counterHandoff = !order.requiresLogistics
 		if (logisticsHandoff || counterHandoff) {
-			return {
-				kind: "complete",
-				label: order.requiresLogistics ? "Confirm picked up" : "Confirm handoff",
-				hint: order.requiresLogistics
-					? "Customer collected from the staging rack."
-					: "Customer collected their order.",
-			}
+			return applyHandoffPaymentGate(
+				{
+					kind: "complete",
+					label: order.requiresLogistics ? "Confirm picked up" : "Confirm handoff",
+					hint: order.requiresLogistics
+						? "Customer collected from the staging rack."
+						: "Customer collected their order.",
+				},
+				order,
+			)
 		}
 	}
 
 	if (order.status === "on-delivery") {
-		return {
-			kind: "complete",
-			label: "Confirm delivered",
-			hint: "Courier has handed off clean laundry to the customer.",
-		}
+		return applyHandoffPaymentGate(
+			{
+				kind: "complete",
+				label: "Confirm delivered",
+				hint: "Courier has handed off clean laundry to the customer.",
+			},
+			order,
+		)
 	}
 
 	return null

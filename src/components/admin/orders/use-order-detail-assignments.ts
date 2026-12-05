@@ -7,6 +7,7 @@ import { useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import {
+	invoiceAllowsHandoff,
 	needsPickupLeg,
 	needsReturnDelivery,
 	resolveOrderNextAction,
@@ -134,6 +135,10 @@ export function useOrderDetailAssignments(order: OrderDetailForAdmin) {
 				)
 				break
 			case "ready":
+				if (!order.invoice) {
+					toast.error("Issue an invoice before marking this order ready")
+					return
+				}
 				await runAction("ready", async () => {
 					const result = await markReady({ orderId: order.id })
 					if (result.needsDeliveryDispatch) {
@@ -157,6 +162,14 @@ export function useOrderDetailAssignments(order: OrderDetailForAdmin) {
 				setDeliveryCourierPick(undefined)
 				break
 			case "complete":
+				if (nextAction.disabled || !invoiceAllowsHandoff(order)) {
+					toast.error(
+						order.invoice
+							? "Invoice must be paid in full before handoff."
+							: "Issue an invoice before marking ready.",
+					)
+					return
+				}
 				await runAction("complete", () => markComplete({ orderId: order.id }))
 				break
 		}

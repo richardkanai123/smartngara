@@ -15,6 +15,7 @@ export const deliveries = defineTable({
 	deliveryCourierId: v.optional(v.id("couriers")),
 	pickupScheduledAt: v.optional(v.number()),
 	deliveryScheduledAt: v.optional(v.number()),
+	pickupFee: v.optional(v.number()),
 	deliveryFee: v.optional(v.number()),
 	status: v.union(
 		v.literal("pending"),

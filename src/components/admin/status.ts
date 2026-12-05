@@ -138,3 +138,48 @@ export const ORDER_PIPELINE_RANK: Record<OrderStatus, number> = {
 	delivered: 5,
 	cancelled: 6,
 }
+
+export type DeliveryStatus = Doc<"deliveries">["status"]
+export type DeliveryKind = Doc<"deliveries">["kind"]
+
+export const DELIVERY_KIND_LABEL: Record<DeliveryKind, string> = {
+	"pickup-only": "Pickup only",
+	"delivery-only": "Delivery only",
+	"round-trip": "Round trip",
+}
+
+export const DELIVERY_STATUS_LABEL: Record<DeliveryStatus, string> = {
+	pending: "Pending dispatch",
+	"picking-up": "Picking up",
+	"at-shop": "At shop",
+	delivering: "Out for delivery",
+	completed: "Completed",
+	cancelled: "Cancelled",
+}
+
+export const DELIVERY_STATUS_CLASS: Record<DeliveryStatus, string> = {
+	pending: "text-status-idle",
+	"picking-up": "text-primary",
+	"at-shop": "text-status-working",
+	delivering: "text-primary",
+	completed: "text-status-working",
+	cancelled: "text-status-down",
+}
+
+export const DELIVERY_STATUS_SURFACE: Record<DeliveryStatus, string> = {
+	pending: "border-border bg-muted/40",
+	"picking-up": "border-primary/15 bg-primary/5",
+	"at-shop": "border-status-working/20 bg-status-working/8",
+	delivering: "border-primary/15 bg-primary/5",
+	completed: "border-status-working/20 bg-status-working/8",
+	cancelled: "border-destructive/20 bg-destructive/5",
+}
+
+export const DELIVERY_PIPELINE_RANK: Record<DeliveryStatus, number> = {
+	pending: 0,
+	"picking-up": 1,
+	"at-shop": 2,
+	delivering: 3,
+	completed: 4,
+	cancelled: 5,
+}

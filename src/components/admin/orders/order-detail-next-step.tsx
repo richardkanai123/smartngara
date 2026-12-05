@@ -122,11 +122,15 @@ export function OrderDetailNextStep({
 							{pending === "delivery" ? <Spinner className="size-4" /> : nextAction.label}
 						</Button>
 					</div>
+				) : nextAction.kind === "issue-invoice" ? (
+					<p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+						Billing is on this page — issue the invoice to unlock ready and dispatch steps.
+					</p>
 				) : (
 					<Button
 						type="button"
 						className="mt-3 w-full sm:w-auto"
-						disabled={pending !== null}
+						disabled={pending !== null || nextAction.disabled === true}
 						onClick={() => void runNextAction()}
 					>
 						{isNextActionSpinner(nextAction) ? <Spinner className="size-4" /> : nextAction.label}

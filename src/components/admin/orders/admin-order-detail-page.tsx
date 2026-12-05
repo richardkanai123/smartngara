@@ -14,6 +14,7 @@ import {
 	OrderDetailNotFound,
 	OrderDetailSkeleton,
 } from "./order-detail-skeleton"
+import { OrderDetailBillingSection } from "./order-detail-billing-section"
 import { OrderDetailSummary } from "./order-detail-summary"
 
 const OrderDetailAssignments = dynamic(
@@ -52,7 +53,8 @@ export function AdminOrderDetailPage({ orderId }: { orderId: string }) {
 					<OrderDetailAssignments order={detail} />
 					<OrderDetailLineItems detail={detail} />
 				</div>
-				<aside className="min-w-0 xl:sticky xl:top-[calc(var(--app-header-space)+1rem)]">
+				<aside className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-[calc(var(--app-header-space)+1rem)]">
+					<OrderDetailBillingSection detail={detail} />
 					<OrderDetailSummary detail={detail} />
 				</aside>
 			</div>

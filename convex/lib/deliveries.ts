@@ -2,6 +2,10 @@ import { v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { mutation, query } from "../_generated/server";
 import { requireRole } from "./authHelpers";
+import {
+	activeDeliveryTotal,
+	tallyDeliveryStatuses,
+} from "./deliveryStatus";
 import { detachOrderFromStagingRack } from "./orders";
 import {
 	assertDispatchableCourier,
@@ -13,6 +17,62 @@ import {
 	setCourierRouteStatus,
 } from "./deliveryHelpers";
 import { releaseOrderFromMachine } from "./machineOrder";
+import {
+	assertInvoicePaidForHandoff,
+	requireIssuedInvoiceForOrder,
+} from "./invoiceHelpers";
+
+const DELIVERIES_TABLE_LIMIT = 100;
+
+export const getDeliveriesOverviewForAdmin = query({
+	args: {},
+	handler: async (ctx) => {
+		await requireRole(ctx, ["admin", "staff"]);
+
+		const allDeliveries = await ctx.db.query("deliveries").collect();
+		allDeliveries.sort((a, b) => b.updatedAt - a.updatedAt);
+
+		const counts = tallyDeliveryStatuses(allDeliveries);
+		const activeTotal = activeDeliveryTotal(counts);
+		const slice = allDeliveries.slice(0, DELIVERIES_TABLE_LIMIT);
+
+		const deliveries = await Promise.all(
+			slice.map(async (delivery) => {
+				const order = await ctx.db.get(delivery.orderId);
+				const client = order ? await ctx.db.get(order.clientId) : null;
+				const pickupCourier = delivery.pickupCourierId
+					? await ctx.db.get(delivery.pickupCourierId)
+					: null;
+				const deliveryCourier = delivery.deliveryCourierId
+					? await ctx.db.get(delivery.deliveryCourierId)
+					: null;
+
+				return {
+					id: delivery._id,
+					orderId: delivery.orderId,
+					orderNumber: order?.orderNumber ?? "—",
+					orderStatus: order?.status ?? null,
+					clientName: client?.name ?? "Unknown client",
+					kind: delivery.kind,
+					status: delivery.status,
+					pickupCourierName: pickupCourier?.name ?? null,
+					deliveryCourierName: deliveryCourier?.name ?? null,
+					pickupAddress: delivery.pickupAddress ?? null,
+					deliveryAddress: delivery.deliveryAddress ?? null,
+					updatedAt: delivery.updatedAt,
+				};
+			}),
+		);
+
+		return {
+			counts,
+			activeTotal,
+			totalDeliveries: allDeliveries.length,
+			shown: deliveries.length,
+			deliveries,
+		};
+	},
+});
 
 export const listCouriersForDispatch = query({
 	args: {},
@@ -97,6 +157,7 @@ export const assignCourierToOrder = mutation({
 				if (!logisticsKindNeedsReturnDelivery(delivery.kind)) {
 					throw new Error("This order does not include a return delivery leg");
 				}
+				await requireIssuedInvoiceForOrder(ctx, args.orderId);
 				if (order.status !== "ready-for-pickup") {
 					throw new Error("Order must be ready for pickup before delivery dispatch");
 				}
@@ -229,6 +290,8 @@ export const markOrderReadyForPickup = mutation({
 			throw new Error("Order must be processing");
 		}
 
+		await requireIssuedInvoiceForOrder(ctx, args.orderId);
+
 		const now = Date.now();
 
 		if (order.machineId) {
@@ -297,6 +360,8 @@ export const markDeliveryComplete = mutation({
 		} else if (order.status !== "on-delivery") {
 			throw new Error("Order must be out for delivery");
 		}
+
+		await assertInvoicePaidForHandoff(ctx, args.orderId);
 
 		const now = Date.now();
 		if (order.deliveryId) {
