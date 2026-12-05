@@ -11,7 +11,6 @@ import { MachineStatusPanel } from "@/components/admin/dashboard/machine-status-
 import { OrdersOverview } from "@/components/admin/dashboard/orders-overview"
 import { panelClass } from "@/components/admin/dashboard/panel"
 import { CourierPanel, StaffPanel } from "@/components/admin/dashboard/people-panels"
-import { QuickActions } from "@/components/admin/dashboard/quick-actions"
 import { SummaryCards } from "@/components/admin/dashboard/summary-cards"
 
 function DashboardGrid({
@@ -25,19 +24,17 @@ function DashboardGrid({
 	return (
 		<div
 			className={cn(
-				"mx-auto grid w-full max-w-[1680px] gap-4 p-4 md:p-6 2xl:grid-cols-[minmax(0,1fr)_19rem]",
+				"mx-auto grid w-full max-w-[1680px] gap-4 p-4 md:p-6 xl:grid-cols-[minmax(0,1fr)_17.5rem]",
 				className,
 			)}
 		>
 			<div className="flex min-w-0 flex-col gap-4">
 				{cards}
-				<div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-					{machines}
-					{orders}
-				</div>
+				{machines}
+				{orders}
 				<div className="grid grid-cols-1 gap-4 md:grid-cols-2">{people}</div>
 			</div>
-			<aside className="grid min-w-0 content-start gap-4 md:grid-cols-2 2xl:grid-cols-1">{rail}</aside>
+			<aside className="min-w-0 content-start xl:sticky xl:top-4 xl:self-start">{rail}</aside>
 		</div>
 	)
 }
@@ -50,28 +47,22 @@ export function DashboardSkeleton() {
 	return (
 		<DashboardGrid
 			cards={
-				<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+				<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
 					{Array.from({ length: 4 }, (_, i) => (
-						<Block key={i} className="h-[9.5rem]" />
+						<Block key={i} className="h-[4.75rem]" />
 					))}
 				</div>
 			}
-			machines={<Block className="h-80 lg:col-span-3" />}
-			orders={<Block className="h-80 lg:col-span-2" />}
+			machines={<Block className="h-80" />}
+			orders={<Block className="h-52" />}
 			people={
 				<>
 					<Block className="h-64" />
 					<Block className="h-64" />
 				</>
 			}
-			rail={
-				<>
-					<Block className="h-96" />
-					<Block className="h-48" />
-				</>
-			}
+			rail={<Block className="h-96" />}
 		/>
-
 	)
 }
 
@@ -92,20 +83,15 @@ export function AdminDashboard() {
 		<DashboardGrid
 			className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"
 			cards={<SummaryCards data={data} />}
-			machines={<MachineStatusPanel machines={data.machines} className="lg:col-span-3" />}
-			orders={<OrdersOverview data={data} className="lg:col-span-2" />}
+			machines={<MachineStatusPanel machines={data.machines} />}
+			orders={<OrdersOverview data={data} />}
 			people={
 				<>
 					<StaffPanel staff={data.staff} />
 					<CourierPanel couriers={data.couriers} />
 				</>
 			}
-			rail={
-				<>
-					<ActivityFeed items={data.recentActivity} />
-					<QuickActions />
-				</>
-			}
+			rail={<ActivityFeed items={data.recentActivity} />}
 		/>
 	)
 }

@@ -1,10 +1,7 @@
 import { memo } from "react"
 
-import { PersonFigure } from "../art/person-art"
 import { SummaryCard } from "./summary-card"
 import type { StaffRow } from "./types"
-
-const staffFigure = <PersonFigure kind="staff" />
 
 type StaffSummaryCardProps = {
 	staff: StaffRow[]
@@ -19,15 +16,9 @@ export const StaffSummaryCard = memo(function StaffSummaryCard({ staff }: StaffS
 	return (
 		<SummaryCard
 			href="/admin/staff"
-			figure={staffFigure}
-			label="Staff"
+			label="Staff on duty"
 			value={onDuty}
-			caption="On duty now"
-			breakdown={[
-				{ label: "On duty", value: onDuty },
-				{ label: "Off duty", value: staff.length - onDuty },
-				{ label: "Roster", value: staff.length },
-			]}
+			caption={`${staff.length} on roster`}
 		/>
 	)
 })

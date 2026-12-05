@@ -211,3 +211,24 @@
     }
   }
 }
+
+@media print {
+  @page {
+    margin: 14mm;
+    size: auto;
+  }
+
+  body {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .invoice-print-root {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+
+  .invoice-print-sheet {
+    break-inside: avoid;
+  }
+}

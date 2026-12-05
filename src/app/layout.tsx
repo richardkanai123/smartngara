@@ -1,13 +1,12 @@
 // app/layout.tsx
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
 import { Roboto, Almendra, Roboto_Mono, JetBrains_Mono, Merriweather } from "next/font/google";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/theme-provider";
-import { Toaster } from "@/components/ui/sonner";
-import Header from "@/components/layout/header";
-import { ConvexClientProvider } from "@/components/convex-provider";
-import { getToken } from "@/lib/auth-server";
+import { ConvexAuthFallback } from "@/components/convex-auth-fallback";
+import { ConvexAuthShell } from "@/components/convex-auth-shell";
 const merriweatherHeading = Merriweather({ subsets: ['latin'], variable: '--font-heading' });
 
 const fontSans = Roboto({
@@ -29,12 +28,11 @@ export const metadata: Metadata = {
 };
 
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const token = await getToken();
   return (
     <html lang="en" suppressHydrationWarning className={cn("font-mono", jetbrainsMono.variable, merriweatherHeading.variable)}>
       <body
@@ -46,17 +44,9 @@ export default async function RootLayout({
           enableSystem
           enableColorScheme
         >
-          <ConvexClientProvider initialToken={token}>
-            <div className="flex min-h-dvh flex-col">
-              <div className="w-full shrink-0">
-                <Header />
-              </div>
-              <main className="min-h-0 flex-1 pt-(--app-header-space) pb-(--app-footer-space)">
-                {children}
-              </main>
-            </div>
-            <Toaster position="top-center" richColors closeButton />
-          </ConvexClientProvider>
+          <Suspense fallback={<ConvexAuthFallback />}>
+            <ConvexAuthShell>{children}</ConvexAuthShell>
+          </Suspense>
         </ThemeProvider>
       </body>
     </html>

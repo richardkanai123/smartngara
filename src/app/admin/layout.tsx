@@ -16,7 +16,7 @@ export default function AdminLayout({
 			}
 		>
 			<AdminAuthGuard>
-				<div className="fixed inset-0 z-10 flex flex-col bg-background">
+				<div className="fixed inset-0 z-10 flex flex-col bg-background print:static print:inset-auto print:z-auto">
 					<AdminShell>{children}</AdminShell>
 				</div>
 			</AdminAuthGuard>

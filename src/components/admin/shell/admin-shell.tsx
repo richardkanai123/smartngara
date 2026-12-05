@@ -11,12 +11,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
 	const openMenu = useCallback(() => setMenuOpen(true), [])
 
 	return (
-		<div className="flex h-full min-h-0 w-full bg-background">
+		<div className="flex h-full min-h-0 w-full bg-background print:block print:h-auto print:min-h-0">
 			<AdminSidebar />
-			<div className="flex min-h-0 min-w-0 flex-1 flex-col">
+			<div className="flex min-h-0 min-w-0 flex-1 flex-col print:block print:w-full">
 				<AdminShellHeader onOpenMenu={openMenu} />
 
-				<main className="min-h-0 flex-1 overflow-y-auto bg-[color-mix(in_oklch,var(--muted)_40%,var(--background))]">
+				<main className="min-h-0 flex-1 overflow-y-auto bg-[color-mix(in_oklch,var(--muted)_40%,var(--background))] print:overflow-visible print:bg-white">
 					{children}
 				</main>
 			</div>

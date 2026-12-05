@@ -34,12 +34,7 @@ export function MachineStatusPanel({ machines, className }: { machines: MachineR
 	)
 
 	return (
-		<Panel
-			title="Machine status"
-			meta={machines.length > GRID_LIMIT ? `${GRID_LIMIT} of ${machines.length}` : undefined}
-			href="/admin/machines"
-			className={className}
-		>
+		<Panel title="Machine status" href="/admin/machines" className={className}>
 			{visible.length === 0 ? (
 				<PanelEmpty>
 					<div className="w-14 opacity-50">
@@ -48,14 +43,21 @@ export function MachineStatusPanel({ machines, className }: { machines: MachineR
 					<p>No machines registered yet.</p>
 				</PanelEmpty>
 			) : (
-				<MachineFleetGrid
-					machines={visible}
-					selectedId={sheetOpen ? selectedId : null}
-					onSelect={(machine) => {
-						setSelectedId(machine.id)
-						setSheetOpen(true)
-					}}
-				/>
+				<>
+					<MachineFleetGrid
+						machines={visible}
+						selectedId={sheetOpen ? selectedId : null}
+						onSelect={(machine) => {
+							setSelectedId(machine.id)
+							setSheetOpen(true)
+						}}
+					/>
+					{machines.length > GRID_LIMIT ? (
+						<p className="px-4 pt-1 text-[10px] text-muted-foreground tabular-nums">
+							Showing {GRID_LIMIT} of {machines.length} in fleet
+						</p>
+					) : null}
+				</>
 			)}
 			{machines.length > 0 ? <MachineFleetStatusLegend counts={counts} showCounts /> : null}
 			<MachineSheet machine={selected} open={sheetOpen && selected !== null} onOpenChange={setSheetOpen} />

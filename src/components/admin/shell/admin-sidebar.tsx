@@ -6,7 +6,7 @@ import { AdminSidebarFooter } from "@/components/admin/shell/admin-sidebar-foote
 
 export const AdminSidebar = memo(function AdminSidebar() {
 	return (
-		<aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
+		<aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar print:hidden lg:flex">
 			<AdminBrand />
 			<AdminNavLinks />
 			<AdminSidebarFooter />

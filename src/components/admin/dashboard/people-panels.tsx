@@ -43,7 +43,6 @@ function EmptyInvite({ who, inviteHref }: { who: string; inviteHref: string }) {
 }
 
 export function StaffPanel({ staff }: { staff: StaffRow[] }) {
-	const onDuty = staff.filter((s) => s.status === "on-duty").length
 	const STAFF_RANK = {
 		suspended: 0,
 		"on-rest": 1,
@@ -59,7 +58,7 @@ export function StaffPanel({ staff }: { staff: StaffRow[] }) {
 	}))
 
 	return (
-		<Panel title="Staff" meta={`${onDuty} of ${staff.length} on duty`} href="/admin/staff">
+		<Panel title="Staff" href="/admin/staff" headerLink="title">
 			{rows.length === 0 ? (
 				<EmptyInvite who="staff" inviteHref={ADMIN_INVITE_PATH} />
 			) : (
@@ -72,7 +71,6 @@ export function StaffPanel({ staff }: { staff: StaffRow[] }) {
 const COURIER_RANK = { "on-delivery": 0, "in-transit": 1, available: 2, "off-duty": 3 } as const
 
 export function CourierPanel({ couriers }: { couriers: CourierRow[] }) {
-	const onRoute = couriers.filter((c) => c.status === "in-transit" || c.status === "on-delivery").length
 	const rows: PersonRow[] = couriers.map((c) => ({
 		id: c.id,
 		name: c.name,
@@ -82,7 +80,7 @@ export function CourierPanel({ couriers }: { couriers: CourierRow[] }) {
 	}))
 
 	return (
-		<Panel title="Couriers" meta={`${onRoute} on route`} href="/admin/couriers">
+		<Panel title="Couriers" href="/admin/couriers" headerLink="title">
 			{rows.length === 0 ? (
 				<EmptyInvite who="couriers" inviteHref={ADMIN_INVITE_PATH} />
 			) : (

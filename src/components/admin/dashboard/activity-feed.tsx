@@ -1,12 +1,4 @@
-import {
-	CaretRight,
-	CheckCircle,
-	Package,
-	Receipt,
-	Spinner,
-	Truck,
-	XCircle,
-} from "@phosphor-icons/react/dist/ssr"
+import { CheckCircle, Package, Receipt, Spinner, Truck, XCircle } from "@phosphor-icons/react/dist/ssr"
 import type { Icon } from "@phosphor-icons/react"
 import { formatDistanceToNowStrict } from "date-fns"
 import Link from "next/link"
@@ -29,7 +21,7 @@ const STATUS_ICON: Record<OrderStatus, { icon: Icon; className: string }> = {
 
 export function ActivityFeed({ items }: { items: ActivityRow[] }) {
 	return (
-		<Panel title="Recent activity" href="/admin/orders">
+		<Panel title="Recent activity" href="/admin/orders" headerLink="title">
 			{items.length === 0 ? (
 				<PanelEmpty>
 					<p>Order updates will show up here.</p>
@@ -43,24 +35,25 @@ export function ActivityFeed({ items }: { items: ActivityRow[] }) {
 								<Link
 									href={`/admin/orders/${item.id}`}
 									aria-label={`Open order ${item.orderNumber}`}
-									className="flex w-full items-start gap-3 px-4 py-3 transition-colors duration-150 ease-out hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+									className="flex w-full items-center gap-3 px-4 py-2.5 transition-colors duration-150 ease-out hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
 								>
-									<span className="flex size-8 shrink-0 items-center justify-center border border-border bg-muted/50">
-										<StatusIcon className={cn("size-4", className)} weight="duotone" />
-									</span>
+									<StatusIcon
+										className={cn("size-4 shrink-0", className)}
+										weight="duotone"
+										aria-hidden
+									/>
 									<div className="min-w-0 flex-1">
-										<p className="truncate text-xs font-medium">Order {item.orderNumber}</p>
+										<p className="truncate text-xs font-medium tabular-nums">{item.orderNumber}</p>
 										<p className="truncate text-[11px] text-muted-foreground">
 											{ORDER_STATUS_LABEL[item.status]}
 										</p>
 									</div>
 									<time
 										dateTime={new Date(item.updatedAt).toISOString()}
-										className="shrink-0 pt-0.5 text-[10px] text-muted-foreground tabular-nums"
+										className="shrink-0 text-[10px] text-muted-foreground tabular-nums"
 									>
 										{formatDistanceToNowStrict(item.updatedAt, { addSuffix: true })}
 									</time>
-									<CaretRight className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
 								</Link>
 							</li>
 						)
